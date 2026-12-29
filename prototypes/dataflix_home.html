@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dataflix — Snowflake Internal Marketplace (Home)</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%230a0a0d'/%3E%3Cpath d='M7 5h5.2c3.5 0 5.8 2.4 5.8 7s-2.3 7-5.8 7H7V5zm3.3 2.8v8.4h1.9c1.8 0 2.7-1.4 2.7-4.2s-.9-4.2-2.7-4.2h-1.9z' fill='%23e50914'/%3E%3C/svg%3E" />
+  <style>
+    .df-app[data-theme='dark'] {
+      --bg: #0a0a0d; --bg-elev: #121217; --surface: #15151c; --surface-hover: #1e1e28;
+      --nav-bg: rgba(10,10,13,0.82); --nav-solid: rgba(12,12,16,0.95);
+      --border: rgba(255,255,255,0.09); --border-strong: rgba(255,255,255,0.22);
+      --ink: #f5f5f7; --ink-muted: #a8a8b3; --ink-dim: #71717c;
+      --brand: #e50914; --brand-soft: rgba(229,9,20,0.16);
+      --cta-bg: #f5f5f7; --cta-ink: #0a0a0d; --cta2-bg: rgba(255,255,255,0.14); --cta2-ink: #f5f5f7;
+      --ok: #34d399; --warn: #fbbf24; --err: #fb7185; --sky: #38bdf8;
+      --dots: rgba(255,255,255,0.055); --band-bg: rgba(255,255,255,0.024); --band-border: rgba(255,255,255,0.065);
+      --wire: rgba(168,168,179,0.34); --wire-dim: rgba(168,168,179,0.08); --code-bg: #07070a;
+      --scrim-l: linear-gradient(90deg, rgba(10,10,13,0.97) 0%, rgba(10,10,13,0.88) 40%, rgba(10,10,13,0.28) 74%, rgba(10,10,13,0.06) 100%);
+      --scrim-b: linear-gradient(0deg, #0a0a0d 0%, rgba(10,10,13,0.85) 20%, rgba(10,10,13,0) 64%);
+      --card-shadow: 0 8px 26px rgba(0,0,0,0.45); --card-shadow-hov: 0 22px 48px rgba(0,0,0,0.68);
+      --rank-stroke: rgba(255,255,255,0.36); --rank-fill: #0a0a0d; --scroll-thumb: rgba(255,255,255,0.16);
+    }
+    .df-app[data-theme='light'] {
+      --bg: #f5f5f7; --bg-elev: #ffffff; --surface: #ffffff; --surface-hover: #f1f1f4;
+      --nav-bg: rgba(245,245,247,0.86); --nav-solid: rgba(255,255,255,0.96);
+      --border: rgba(15,15,20,0.09); --border-strong: rgba(15,15,20,0.22);
+      --ink: #111114; --ink-muted: #52525b; --ink-dim: #71717a;
+      --brand: #e50914; --brand-soft: rgba(229,9,20,0.10);
+      --cta-bg: #111114; --cta-ink: #ffffff; --cta2-bg: rgba(15,15,20,0.08); --cta2-ink: #111114;
+      --ok: #059669; --warn: #d97706; --err: #e11d48; --sky: #0284c7;
+      --dots: rgba(15,15,20,0.06); --band-bg: rgba(15,15,20,0.028); --band-border: rgba(15,15,20,0.07);
+      --wire: rgba(82,82,91,0.36); --wire-dim: rgba(82,82,91,0.10); --code-bg: #f3f4f6;
+      --scrim-l: linear-gradient(90deg, rgba(245,245,247,0.97) 0%, rgba(245,245,247,0.90) 42%, rgba(245,245,247,0.28) 76%, rgba(245,245,247,0.06) 100%);
+      --scrim-b: linear-gradient(0deg, #f5f5f7 0%, rgba(245,245,247,0.84) 22%, rgba(245,245,247,0) 64%);
+      --card-shadow: 0 2px 10px rgba(15,15,20,0.06), 0 8px 24px rgba(15,15,20,0.05);
+      --card-shadow-hov: 0 18px 36px rgba(15,15,20,0.14);
+      --rank-stroke: rgba(15,15,20,0.28); --rank-fill: #f5f5f7; --scroll-thumb: rgba(15,15,20,0.18);
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin:0; padding:0; width:100%; height:100%; overflow:hidden; font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif; }
+    .df-app { position:fixed; inset:0; background:var(--bg); color:var(--ink); overflow:hidden; transition:background .22s, color .18s; }
+    .hidden { display:none !important; }
+
+    /* Top Nav */
+    .topnav { position:fixed; top:0; left:0; right:0; height:60px; z-index:40; display:flex; align-items:center; justify-content:space-between; gap:16px; padding:0 28px; background:var(--nav-bg); backdrop-filter:blur(18px) saturate(140%); border-bottom:1px solid var(--border); }
+    .brand-word { font-weight:900; font-size:18px; letter-spacing:.08em; color:var(--brand); text-transform:uppercase; }
+    .nav-link { padding:6px 2px; font-size:13px; font-weight:500; color:var(--ink-muted); background:transparent; border:0; cursor:pointer; white-space:nowrap; position:relative; transition:color .15s; }
+    .nav-link:hover { color:var(--ink); }
+    .nav-link.active { color:var(--ink); font-weight:700; }
+    .nav-link.active::after { content:''; position:absolute; left:0; right:0; bottom:-2px; height:2px; border-radius:99px; background:var(--brand); }
+    .df-btn { display:inline-flex; align-items:center; gap:6px; padding:7px 12px; font-size:12.5px; font-weight:600; border-radius:8px; border:1px solid var(--border); background:var(--surface); color:var(--ink); cursor:pointer; white-space:nowrap; transition:all .15s; }
+    .df-btn:hover { background:var(--surface-hover); border-color:var(--border-strong); }
+    .df-btn.cta { background:var(--cta-bg); color:var(--cta-ink); border-color:transparent; padding:10px 18px; font-size:13px; font-weight:700; }
+    .df-btn.cta2 { background:var(--cta2-bg); color:var(--cta2-ink); border-color:transparent; padding:9px 16px; font-size:12.5px; font-weight:600; }
+    .df-btn.brand { background:var(--brand); color:#fff; border-color:transparent; }
+    .df-btn.brand:hover { filter:brightness(1.08); }
+
+    .topnav nav::-webkit-scrollbar { display:none; }
+    .scroll-area { position:absolute; inset:0; overflow-y:auto; overflow-x:hidden; padding-bottom:72px; }
+    .scroll-area::-webkit-scrollbar, .studio-scroll::-webkit-scrollbar { width:7px; height:7px; }
+    .scroll-area::-webkit-scrollbar-thumb, .studio-scroll::-webkit-scrollbar-thumb { background:var(--scroll-thumb); border-radius:99px; }
+
+    /* Tags & Pills */
+    .meta-tag { display:inline-flex; align-items:center; gap:4px; padding:2.5px 8px; border-radius:5px; font-size:10.5px; font-weight:700; background:var(--surface-hover); color:var(--ink-muted); border:1px solid var(--border); white-space:nowrap; }
+    .meta-tag.brand { background:rgba(229,9,20,0.18); color:#ff7b82; border-color:rgba(229,9,20,0.4); }
+    .meta-tag.gold { background:rgba(251,191,36,0.16); color:var(--warn); border-color:rgba(251,191,36,0.38); }
+    .meta-tag.ok { background:rgba(52,211,153,0.14); color:var(--ok); border-color:rgba(52,211,153,0.32); }
+    .meta-tag.sky { background:rgba(56,189,248,0.14); color:var(--sky); border-color:rgba(56,189,248,0.32); }
+    .genre-pill { padding:6px 14px; font-size:12.5px; font-weight:600; border-radius:999px; border:1px solid var(--border); background:var(--surface); color:var(--ink-muted); cursor:pointer; white-space:nowrap; transition:all .14s; }
+    .genre-pill:hover { color:var(--ink); border-color:var(--border-strong); }
+    .genre-pill.active { background:var(--cta-bg); color:var(--cta-ink); border-color:transparent; }
+
+    /* Home Landing Page */
+    .home-hero { position:relative; padding:90px 40px 30px; border-bottom:1px solid var(--border); overflow:hidden; background:var(--bg-elev); }
+    .home-hero-glow { position:absolute; inset:0; pointer-events:none; background:radial-gradient(ellipse 60% 80% at 88% 12%, rgba(229,9,20,0.16), transparent 62%), radial-gradient(ellipse 50% 60% at 15% 100%, rgba(56,189,248,0.08), transparent 60%); }
+    .home-inner { position:relative; z-index:2; max-width:1360px; margin:0 auto; }
+    .d-badge { width:20px; height:20px; border-radius:4px; background:var(--brand); color:#fff; display:inline-flex; align-items:center; justify-content:center; font-size:11px; font-weight:900; }
+    .home-title { margin:0; font-size:clamp(28px,4vw,44px); font-weight:900; line-height:1.06; letter-spacing:-.025em; }
+    .home-sub { margin:10px 0 0; font-size:14.5px; line-height:1.5; color:var(--ink-muted); max-width:650px; }
+    .home-search { margin-top:22px; max-width:680px; display:flex; align-items:center; gap:10px; padding:11px 16px; border-radius:12px; background:var(--surface); border:1px solid var(--border-strong); box-shadow:var(--card-shadow); }
+    .home-search:focus-within { border-color:var(--brand); box-shadow:0 0 0 3px var(--brand-soft), var(--card-shadow); }
+    .home-search input { width:100%; background:transparent; border:0; outline:none; color:var(--ink); font-size:14px; }
+    .home-kpis { margin-top:22px; display:flex; flex-wrap:wrap; gap:12px; }
+    .kpi { min-width:136px; padding:10px 14px; border-radius:10px; background:var(--surface); border:1px solid var(--border); display:flex; flex-direction:column; gap:2px; }
+    .kpi-v { font-family:ui-monospace,Menlo,monospace; font-size:20px; font-weight:800; line-height:1.1; }
+    .kpi-l { font-size:11px; color:var(--ink-dim); font-weight:600; }
+
+    .home-body { max-width:1360px; margin:0 auto; padding:26px 40px 40px; }
+    .sec-title { margin:0; font-size:17px; font-weight:800; letter-spacing:-.015em; }
+    .domain-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(176px, 1fr)); gap:10px; margin-top:12px; }
+    .domain-tile { padding:12px 14px; border-radius:10px; background:var(--surface); border:1px solid var(--border); color:var(--ink); cursor:pointer; text-align:left; display:flex; flex-direction:column; gap:3px; transition:all .15s; }
+    .domain-tile:hover { background:var(--surface-hover); border-color:var(--border-strong); transform:translateY(-1px); }
+    .domain-tile.active { background:var(--brand-soft); border-color:var(--brand); }
+    .toolbar { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin:28px 0 12px; }
+    .view-toggle { display:inline-flex; padding:3px; border-radius:9px; background:var(--surface); border:1px solid var(--border); gap:2px; }
+    .view-btn { display:inline-flex; align-items:center; gap:5px; padding:5px 10px; font-size:11.5px; font-weight:600; border-radius:6px; border:0; background:transparent; color:var(--ink-muted); cursor:pointer; }
+    .view-btn.active { background:var(--cta-bg); color:var(--cta-ink); }
+
+    /* Grid & Netflix-style Metadata Tiles */
+    .grid-cards { display:grid; grid-template-columns:repeat(auto-fill, minmax(268px, 1fr)); gap:16px; }
+    .title-card { position:relative; height:172px; border-radius:10px; overflow:hidden; background:#111115; border:1px solid rgba(255,255,255,0.08); box-shadow:var(--card-shadow); cursor:pointer; user-select:none; transition:border-color .2s ease, box-shadow .2s ease, transform .2s ease; }
+    .title-card.rail-card { flex:0 0 286px; }
+    .title-card.poster-card { flex:0 0 186px; height:268px; border-radius:10px; }
+    .title-card:hover { border-color:rgba(255,255,255,0.28); }
+    .card-art { position:absolute; inset:0; pointer-events:none; }
+    .card-scrim { position:absolute; inset:0; background:linear-gradient(0deg, rgba(8,8,12,0.92) 0%, rgba(8,8,12,0.42) 48%, rgba(8,8,12,0.08) 100%); pointer-events:none; }
+    .card-body { position:relative; z-index:2; height:100%; padding:11px 13px 13px; display:flex; flex-direction:column; justify-content:space-between; color:#f5f5f7; }
+    .d-mark { font-weight:900; font-size:13px; line-height:1; color:#e50914; letter-spacing:-.02em; font-family:ui-sans-serif,-apple-system,sans-serif; text-shadow:0 1px 4px rgba(0,0,0,0.65); }
+    .tile-pill { font-family:ui-monospace,Menlo,monospace; font-size:8.5px; font-weight:700; letter-spacing:.06em; padding:2.5px 6px; border-radius:4px; border:1px solid rgba(255,255,255,0.18); background:rgba(12,12,16,0.72); color:rgba(255,255,255,0.88); text-transform:uppercase; white-space:nowrap; }
+    .tile-pill.gold { border-color:rgba(209,180,129,0.55); background:rgba(209,180,129,0.14); color:#e7cfa1; }
+    .tile-pill.live { border-color:rgba(229,9,20,0.55); background:rgba(229,9,20,0.18); color:#fca5a5; }
+    .tile-pill.cert { border-color:rgba(134,203,178,0.45); background:rgba(134,203,178,0.12); color:#a7e3ce; }
+    .tile-pill.pii { border-color:rgba(251,191,36,0.45); background:rgba(251,191,36,0.14); color:#fde68a; }
+    .tile-title { font-size:14.5px; font-weight:700; line-height:1.18; letter-spacing:-.01em; color:#f5f5f7; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .tile-sub { margin-top:2px; font-size:11px; color:rgba(235,235,240,0.62); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .card-prog { position:absolute; left:0; right:0; bottom:0; height:2px; background:rgba(255,255,255,0.10); z-index:3; }
+    .card-prog i { display:block; height:100%; }
+
+    /* Signature Netflix Floating Expanded Hover Card */
+    .nf-hover-card { position:fixed; z-index:45; width:344px; border-radius:12px; overflow:hidden; background:#15151a; color:#f5f5f7; border:1px solid rgba(255,255,255,0.16); box-shadow:0 26px 64px rgba(0,0,0,0.72), 0 0 0 1px rgba(255,255,255,0.04); opacity:0; pointer-events:none; transform:scale(0.92); transform-origin:center center; transition:opacity .16s ease, transform .20s cubic-bezier(.22,1,.36,1); }
+    .nf-hover-card.open { opacity:1; pointer-events:auto; transform:scale(1); }
+    .nf-hover-art { position:relative; height:174px; overflow:hidden; background:#111115; }
+    .nf-hover-drawer { padding:13px 15px 15px; display:flex; flex-direction:column; gap:9px; background:#15151a; }
+    .nf-actions { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+    .nf-act-left { display:flex; align-items:center; gap:7px; }
+    .nf-play { display:inline-flex; align-items:center; gap:6px; height:32px; padding:0 13px; border-radius:999px; border:0; background:#f5f5f7; color:#0b0b0e; font-size:12px; font-weight:700; cursor:pointer; transition:filter .14s; }
+    .nf-play:hover { filter:brightness(0.92); }
+    .nf-icon-btn { width:32px; height:32px; border-radius:999px; border:1.5px solid rgba(255,255,255,0.34); background:rgba(255,255,255,0.04); color:#f5f5f7; display:inline-flex; align-items:center; justify-content:center; font-size:13px; font-weight:700; cursor:pointer; transition:all .14s; }
+    .nf-icon-btn:hover { border-color:#fff; background:rgba(255,255,255,0.14); }
+    .nf-icon-btn.accent { border-color:rgba(229,9,20,0.68); color:#fca5a5; background:rgba(229,9,20,0.14); }
+    .nf-meta-line { display:flex; align-items:center; flex-wrap:wrap; gap:6px; font-size:11.5px; color:rgba(235,235,240,0.78); }
+    .nf-meta-box { font-family:ui-monospace,Menlo,monospace; font-size:9.5px; font-weight:700; padding:1px 5px; border-radius:3px; border:1px solid rgba(255,255,255,0.26); color:#f5f5f7; }
+    .nf-meta-box.gold { border-color:rgba(209,180,129,0.6); color:#e7cfa1; }
+    .nf-synopsis { margin:0; font-size:12px; line-height:1.42; color:rgba(235,235,240,0.74); display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+    .nf-tags { font-size:11px; color:rgba(235,235,240,0.58); display:flex; flex-direction:column; align-items:flex-start; gap:6px; }
+    .nf-col-legend { display:inline-flex; align-items:center; flex-wrap:wrap; gap:9px; font-family:ui-monospace,Menlo,monospace; font-size:9.5px; color:rgba(235,235,240,0.58); }
+    .nf-col-legend span { display:inline-flex; align-items:center; gap:3.5px; white-space:nowrap; }
+    .nf-dot { width:6px; height:6px; border-radius:2px; display:inline-block; flex:0 0 6px; }
+
+    /* Table Directory */
+    .tbl-wrap { width:100%; overflow-x:auto; border-radius:12px; background:var(--surface); border:1px solid var(--border); box-shadow:var(--card-shadow); }
+    table.dir { width:100%; border-collapse:collapse; min-width:860px; }
+    table.dir th { padding:11px 14px; text-align:left; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-dim); border-bottom:1px solid var(--border); background:var(--bg-elev); }
+    table.dir td { padding:12px 14px; border-bottom:1px solid var(--border); vertical-align:middle; }
+    table.dir tbody tr { cursor:pointer; transition:background .12s; }
+    table.dir tbody tr:hover { background:var(--surface-hover); }
+    table.dir tbody tr:last-child td { border-bottom:0; }
+
+    /* Marketplace Shelves */
+    .hero { position:relative; width:100%; min-height:420px; padding:96px 40px 40px; display:flex; flex-direction:column; justify-content:flex-end; overflow:hidden; }
+    .hero-scrim-l { position:absolute; inset:0; background:var(--scrim-l); pointer-events:none; }
+    .hero-scrim-b { position:absolute; inset:0; background:var(--scrim-b); pointer-events:none; }
+    .shelf { margin-top:30px; }
+    .shelf-head { display:flex; align-items:baseline; justify-content:space-between; gap:10px; padding:0 40px 10px; }
+    .shelf-rail { display:flex; gap:16px; overflow-x:auto; padding:8px 40px 26px; scrollbar-width:none; }
+    .shelf-rail::-webkit-scrollbar { display:none; }
+    .top-item { flex:0 0 auto; display:flex; align-items:flex-end; }
+    .top-num { font-size:172px; font-weight:900; line-height:.72; letter-spacing:-.08em; margin-right:-24px; z-index:0; color:var(--rank-fill); -webkit-text-stroke:3px var(--rank-stroke); pointer-events:none; }
+    .top-item .title-card { z-index:1; }
+
+    /* Lineage View */
+    .lineage-vp { position:absolute; inset:60px 0 0 0; overflow:hidden; cursor:grab; background-image:radial-gradient(var(--dots) 1px, transparent 1px); background-size:24px 24px; }
+    .lineage-stage { position:absolute; left:0; top:0; transform-origin:0 0; }
+    .rank-band { position:absolute; border-radius:14px; background:var(--band-bg); border:1px dashed var(--band-border); pointer-events:none; }
+    .rank-label { position:absolute; top:-24px; left:4px; font-size:10px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--ink-dim); font-family:ui-monospace,Menlo,monospace; }
+    .node-card { position:absolute; width:228px; background:var(--surface); border:1px solid var(--border); border-radius:12px; box-shadow:var(--card-shadow); cursor:pointer; }
+    .node-card.selected, .node-card.in-trace { border-color:var(--brand); box-shadow:0 0 0 1.5px var(--brand), var(--card-shadow-hov); }
+    .node-card.dimmed { opacity:.2; }
+    .col-row { position:relative; height:29px; padding:0 12px; display:flex; align-items:center; justify-content:space-between; font-family:ui-monospace,Menlo,monospace; font-size:11.5px; cursor:pointer; }
+    .col-row:hover { background:var(--surface-hover); }
+    .col-row.active { background:var(--brand-soft); color:var(--brand); font-weight:700; }
+    .col-row.traced { background:var(--brand-soft); }
+    .col-row.dimmed { opacity:.25; }
+    .col-port { position:absolute; top:50%; width:7px; height:7px; border-radius:99px; transform:translateY(-50%); background:var(--surface); border:1.5px solid var(--border-strong); }
+    .col-port.left { left:-4px; } .col-port.right { right:-4px; }
+    .col-row.active .col-port, .col-row.traced .col-port { border-color:var(--brand); background:var(--brand); }
+    .wire-path { fill:none; stroke:var(--wire); stroke-width:1.6; }
+    .wire-path.dimmed { stroke:var(--wire-dim); stroke-width:1.2; }
+    .wire-path.active { stroke:var(--brand); stroke-width:2.5; }
+    .wire-label-bg { fill:var(--surface); stroke:var(--brand); stroke-width:1.1; }
+    .wire-label-txt { font-family:ui-monospace,Menlo,monospace; font-size:9.5px; font-weight:700; fill:var(--brand); text-anchor:middle; dominant-baseline:middle; }
+    .glass-pill { background:var(--nav-solid); backdrop-filter:blur(14px); border:1px solid var(--border); box-shadow:var(--card-shadow); }
+
+    /* Modals */
+    .modal-bg { position:fixed; inset:0; z-index:50; display:flex; align-items:flex-start; justify-content:center; overflow-y:auto; padding:44px 16px; background:rgba(0,0,0,0.76); backdrop-filter:blur(8px); }
+    .modal-sheet { position:relative; width:880px; max-width:100%; border-radius:16px; overflow:hidden; background:var(--bg-elev); border:1px solid var(--border-strong); box-shadow:0 34px 86px rgba(0,0,0,0.7); }
+    .sql-pre { margin:0; border-radius:10px; padding:14px; font-family:ui-monospace,Menlo,monospace; font-size:11.5px; line-height:1.55; white-space:pre-wrap; word-break:break-word; background:var(--code-bg); border:1px solid var(--border); color:var(--ink); }
+    .toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); z-index:60; padding:8px 16px; border-radius:999px; font-size:12px; font-weight:600; display:flex; align-items:center; gap:8px; }
+
+    @media (max-width:768px) {
+      .topnav { padding:0 14px; }
+      .home-hero, .hero { padding:78px 18px 24px; }
+      .home-body { padding:20px 18px 36px; }
+      .shelf-head, .shelf-rail { padding-left:18px; padding-right:18px; }
+      .hide-sm { display:none !important; }
+    }
+  </style>
+</head>
+<body>
+<div id="app" class="df-app" data-theme="dark">
+  <header class="topnav">
+    <div style="display:flex;align-items:center;gap:22px;min-width:0;">
+      <button id="brand-btn" style="display:flex;align-items:center;gap:8px;background:transparent;border:0;cursor:pointer;padding:0;">
+        <span style="width:28px;height:28px;border-radius:6px;background:var(--brand);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:900;font-size:14px;">D</span>
+        <span class="brand-word hide-sm">Dataflix</span>
+      </button>
+      <nav style="display:flex;align-items:center;gap:16px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding:4px 0;">
+        <button class="nav-link active" data-view="landing">Home</button>
+        <button class="nav-link" data-view="market">Marketplace</button>
+        <button class="nav-link" data-view="table">Data Lineage</button>
+        <button class="nav-link" data-view="column">Column Lineage</button>
+        <button class="nav-link" data-view="mylist">My List <span id="mylist-cnt" style="font-family:ui-monospace,Menlo,monospace;font-size:11px;color:var(--ink-dim);">(3)</span></button>
+      </nav>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;">
+      <span class="meta-tag hide-sm" style="color:var(--sky);">● SPCS Demo Preview</span>
+      <button id="theme-btn" class="df-btn" style="padding:7px 10px;" title="Toggle Dark / Light mode">Light</button>
+    </div>
+  </header>
+
+  <main id="view-landing" class="scroll-area"></main>
+  <main id="view-market" class="scroll-area hidden"></main>
+  <main id="view-mylist" class="scroll-area hidden"></main>
+  <section id="view-lineage" class="lineage-vp hidden">
+    <div id="stage" class="lineage-stage">
+      <div id="bands"></div>
+      <svg id="wires" style="position:absolute;left:0;top:0;overflow:visible;pointer-events:none;"></svg>
+      <div id="nodes"></div>
+    </div>
+    <div id="trace-pill" class="glass-pill hidden" style="position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:20;display:flex;align-items:center;gap:10px;border-radius:999px;padding:7px 16px;font-size:12px;">
+      <span style="width:8px;height:8px;border-radius:99px;background:var(--brand);"></span>
+      <span id="trace-txt" style="font-family:ui-monospace,Menlo,monospace;font-weight:700;"></span>
+      <button id="trace-open" style="background:transparent;border:0;cursor:pointer;color:var(--ink-muted);text-decoration:underline;font-size:11px;font-weight:600;">Story Sheet</button>
+      <button id="trace-clr" style="background:transparent;border:0;cursor:pointer;color:var(--brand);text-decoration:underline;font-size:11px;font-weight:600;">Clear</button>
+    </div>
+    <div class="glass-pill" style="position:fixed;left:16px;bottom:16px;z-index:20;display:flex;align-items:center;gap:4px;border-radius:12px;padding:4px;">
+      <button id="z-out" class="df-btn" style="border:0;background:transparent;padding:4px 8px;">−</button>
+      <span id="z-val" style="width:42px;text-align:center;font-family:ui-monospace,Menlo,monospace;font-size:11px;color:var(--ink-muted);">60%</span>
+      <button id="z-in" class="df-btn" style="border:0;background:transparent;padding:4px 8px;">+</button>
+      <div style="width:1px;height:16px;background:var(--border);margin:0 2px;"></div>
+      <button id="z-fit" class="df-btn" style="border:0;background:transparent;padding:4px 8px;">Fit</button>
+    </div>
+  </section>
+
+  <div id="hover-card" class="nf-hover-card" aria-hidden="true"></div>
+  <div id="detail-modal" class="modal-bg hidden"><div id="detail-sheet" class="modal-sheet"></div></div>
+  <div id="req-modal" class="modal-bg hidden" style="align-items:center;"><div id="req-sheet" class="modal-sheet" style="width:520px;"></div></div>
+  <div id="toast" class="toast glass-pill hidden"><span style="width:8px;height:8px;border-radius:99px;background:var(--ok);"></span><span id="toast-msg"></span></div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const NODES = [
+    { id:'users', fullName:'DATAFLIX_RAW.IDENTITY.USERS', displayName:'Member Identity Ledger', certification:'CERTIFIED', accessStatus:'REQUEST_ACCESS', refreshCadence:'Every 5 min', consumerCount:18, rating:4.9, tier:'Z1', engine:'PG', owner:'core-platform', stewardEmail:'identity-stewards@dataflix.internal', universe:'Member Identity', grain:'One row / Member', fresh:2, slaTarget:5, cost:18.4, rows:'4.82M', num:4820000, match:99, status:'HEALTHY', desc:'Core member identity directory powering personalization, billing, and privacy-safe SHA-256 hashing.', glossary:['Active Member','Plan Tier','PII Vault'], sampleSql:"SELECT region, plan_tier, COUNT(*) AS members\nFROM DATAFLIX_RAW.IDENTITY.USERS\nGROUP BY 1, 2 ORDER BY members DESC;", spark:[4.58,4.62,4.65,4.70,4.74,4.79,4.82], runs:['ok','ok','ok','ok','ok','ok','ok'], columns:[{name:'user_id',type:'BIGINT',isPk:true,desc:'Immutable member ID'},{name:'email',type:'VARCHAR(255)',pii:'EXPOSED',desc:'Raw member email (masked downstream)'},{name:'plan_tier',type:'VARCHAR(32)',desc:'Basic, Standard, or Premium'},{name:'region',type:'VARCHAR(16)',desc:'Billing ISO region'},{name:'created_at',type:'TIMESTAMP',desc:'Signup UTC timestamp'}] },
+    { id:'subscriptions', fullName:'DATAFLIX_RAW.BILLING.SUBSCRIPTIONS', displayName:'Subscriptions & MRR Ledger', certification:'CERTIFIED', accessStatus:'GRANTED', refreshCadence:'Every 5 min', consumerCount:64, rating:4.9, tier:'Z1', engine:'PG', owner:'core-platform', stewardEmail:'revops-data@dataflix.internal', universe:'Revenue & Retention', grain:'One row / Subscription', fresh:3, slaTarget:5, cost:22.1, rows:'3.19M', num:3190000, match:98, status:'HEALTHY', desc:'Recurring subscription plans, renewals, and monthly recurring revenue synced from billing Postgres.', glossary:['MRR','Renewal Status'], sampleSql:"SELECT status, SUM(mrr_usd) AS total_mrr\nFROM DATAFLIX_RAW.BILLING.SUBSCRIPTIONS\nGROUP BY 1;", spark:[3.08,3.10,3.11,3.12,3.14,3.17,3.19], runs:['ok','ok','ok','ok','ok','ok','ok'], columns:[{name:'sub_id',type:'BIGINT',isPk:true},{name:'user_id',type:'BIGINT'},{name:'mrr_usd',type:'DECIMAL(10,2)'},{name:'status',type:'VARCHAR(24)'},{name:'renewed_at',type:'TIMESTAMP'}] },
+    { id:'titles', fullName:'DATAFLIX_RAW.CATALOG.TITLES', displayName:'Content Catalog Metadata', certification:'CERTIFIED', accessStatus:'AVAILABLE', refreshCadence:'Every 30 min', consumerCount:118, rating:4.8, tier:'Z1', engine:'PG', owner:'core-platform', stewardEmail:'content-catalog@dataflix.internal', universe:'Catalog & Taste', grain:'One row / Title', fresh:12, slaTarget:30, cost:9.8, rows:'18.4K', num:18400, match:96, status:'HEALTHY', desc:'Master video catalog uniting genres, release years, and runtimes across movies, originals, and series.', glossary:['Title','Genre','Runtime'], sampleSql:"SELECT genre, COUNT(*) AS titles\nFROM DATAFLIX_RAW.CATALOG.TITLES\nGROUP BY 1 ORDER BY 2 DESC;", spark:[17.9,18.0,18.1,18.2,18.2,18.3,18.4], runs:['ok','ok','ok','ok','ok','ok','ok'], columns:[{name:'title_id',type:'BIGINT',isPk:true},{name:'genre',type:'VARCHAR(64)'},{name:'release_year',type:'INT'},{name:'runtime_min',type:'INT'}] },
+    { id:'watch_events', fullName:'DATAFLIX_RAW.STREAMING.WATCH_EVENTS', displayName:'Playback Heartbeat Stream', certification:'INTERNAL', accessStatus:'REQUEST_ACCESS', refreshCadence:'Streaming (2 min)', consumerCount:41, rating:4.6, tier:'Z1', engine:'KAFKA', owner:'core-platform', stewardEmail:'playback-platform@dataflix.internal', universe:'Playback Telemetry', grain:'Heartbeat event', fresh:1, slaTarget:2, cost:76.5, rows:'912M', num:912000000, match:99, status:'HEALTHY', desc:'High-velocity Snowpipe Streaming / Kafka ingestion capturing every play, pause, and completion heartbeat.', glossary:['Heartbeat','Device'], sampleSql:"SELECT device, COUNT(*) AS events\nFROM DATAFLIX_RAW.STREAMING.WATCH_EVENTS\nGROUP BY 1 ORDER BY 2 DESC;", spark:[720,760,810,690,855,890,912], runs:['ok','ok','ok','drift','ok','ok','ok'], columns:[{name:'event_id',type:'UUID',isPk:true},{name:'user_id',type:'BIGINT'},{name:'title_id',type:'BIGINT'},{name:'watch_ms',type:'BIGINT'},{name:'device',type:'VARCHAR(32)'},{name:'event_ts',type:'TIMESTAMP'}] },
+    { id:'stg_watch_events', fullName:'DATAFLIX_SILVER.STAGING.STG_WATCH_EVENTS', displayName:'Normalized Watch Events', certification:'CERTIFIED', accessStatus:'AVAILABLE', refreshCadence:'Every 10 min', consumerCount:52, rating:4.8, tier:'Z2', engine:'DBT', owner:'growth-data', stewardEmail:'growth-analytics@dataflix.internal', universe:'Playback Telemetry', grain:'One row / Event', fresh:6, slaTarget:10, cost:44.2, rows:'889M', num:889000000, match:97, status:'HEALTHY', desc:'Deduplicated playback events normalized from ms to seconds and enriched with genre metadata.', glossary:['Duration (sec)'], sampleSql:"SELECT genre, AVG(duration_sec) AS avg_sec\nFROM DATAFLIX_SILVER.STAGING.STG_WATCH_EVENTS\nGROUP BY 1;", spark:[710,745,795,675,830,868,889], runs:['ok','ok','ok','drift','warn','ok','ok'], columns:[{name:'event_id',type:'UUID'},{name:'user_id',type:'BIGINT'},{name:'title_id',type:'BIGINT'},{name:'duration_sec',type:'DOUBLE'},{name:'genre',type:'VARCHAR(64)'},{name:'device',type:'VARCHAR(32)'},{name:'event_ts',type:'TIMESTAMP'}] },
+    { id:'dim_users', fullName:'DATAFLIX_SILVER.CORE.DIM_USERS', displayName:'Member 360 Dimension', certification:'GOLD', accessStatus:'GRANTED', refreshCadence:'Every 15 min', consumerCount:214, rating:5.0, tier:'Z2', engine:'DBT', owner:'growth-data', stewardEmail:'growth-analytics@dataflix.internal', universe:'Member Identity', grain:'One row / Member', fresh:9, slaTarget:15, cost:31.0, rows:'4.82M', num:4820000, match:99, status:'HEALTHY', desc:'Self-serve privacy-safe member dimension combining MRR, tenure, and SHA-256 masked email identifiers.', glossary:['Email Hash','Tenure Days','MRR'], sampleSql:"SELECT region, COUNT(*) AS members, AVG(mrr_usd) AS arpu\nFROM DATAFLIX_SILVER.CORE.DIM_USERS\nGROUP BY 1 ORDER BY arpu DESC;", spark:[4.58,4.62,4.65,4.70,4.74,4.79,4.82], runs:['ok','ok','ok','ok','ok','ok','ok'], columns:[{name:'user_id',type:'BIGINT'},{name:'email_hash',type:'CHAR(64)',pii:'HASHED',desc:'SHA256(LOWER(email))'},{name:'plan_tier',type:'VARCHAR(32)'},{name:'region',type:'VARCHAR(16)'},{name:'mrr_usd',type:'DECIMAL(10,2)'},{name:'sub_status',type:'VARCHAR(24)'},{name:'tenure_days',type:'INT'}] },
+    { id:'fct_watch_sessions', fullName:'DATAFLIX_SILVER.CORE.FCT_WATCH_SESSIONS', displayName:'Hourly Watch Sessions', certification:'CERTIFIED', accessStatus:'GRANTED', refreshCadence:'Every 15 min', consumerCount:163, rating:4.7, tier:'Z2', engine:'SQL', owner:'growth-data', stewardEmail:'growth-analytics@dataflix.internal', universe:'Playback Telemetry', grain:'User × Title × Hour', fresh:42, slaTarget:15, cost:68.9, rows:'128M', num:128000000, match:94, status:'HEALTHY', desc:'Core sessionized viewing fact rolling up 889M normalized heartbeats per user, title, and hour.', glossary:['Session Hour','Primary Device'], sampleSql:"SELECT primary_device, SUM(total_sec)/3600 AS watch_hours\nFROM DATAFLIX_SILVER.CORE.FCT_WATCH_SESSIONS\nGROUP BY 1 ORDER BY 2 DESC;", spark:[118,122,126,64,104,121,128], runs:['ok','ok','ok','drift','fail','warn','warn'], columns:[{name:'user_id',type:'BIGINT'},{name:'title_id',type:'BIGINT'},{name:'session_hour',type:'TIMESTAMP'},{name:'total_sec',type:'DOUBLE'},{name:'event_count',type:'BIGINT'},{name:'primary_device',type:'VARCHAR(32)'}] },
+    { id:'int_title_affinity', fullName:'DATAFLIX_SILVER.ML.INT_TITLE_AFFINITY', displayName:'Viewer Genre Affinity', certification:'CERTIFIED', accessStatus:'AVAILABLE', refreshCadence:'Every 30 min', consumerCount:79, rating:4.8, tier:'Z2', engine:'DBT', owner:'ml-recs', stewardEmail:'recs-ml@dataflix.internal', universe:'Catalog & Taste', grain:'User × Genre', fresh:21, slaTarget:30, cost:52.3, rows:'26.4M', num:26400000, match:97, status:'HEALTHY', desc:'Rolling 30-day viewer-by-genre affinity scores fueling recommendation rows and cohorts.', glossary:['Affinity Score'], sampleSql:"SELECT genre, SUM(watch_minutes_30d) AS mins\nFROM DATAFLIX_SILVER.ML.INT_TITLE_AFFINITY\nGROUP BY 1 ORDER BY 2 DESC;", spark:[23.1,23.8,24.4,21.0,24.9,25.8,26.4], runs:['ok','ok','ok','ok','warn','ok','ok'], columns:[{name:'user_id',type:'BIGINT'},{name:'genre',type:'VARCHAR(64)'},{name:'watch_minutes_30d',type:'DOUBLE'},{name:'distinct_titles',type:'BIGINT'},{name:'avg_runtime_min',type:'DOUBLE'}] },
+    { id:'mart_content_kpi', fullName:'DATAFLIX_MKT.EXECUTIVE.MART_CONTENT_KPI', displayName:'Content Performance Mart', certification:'GOLD', accessStatus:'GRANTED', refreshCadence:'Every 30 min', consumerCount:286, rating:4.9, tier:'Z3', engine:'SQL', owner:'exec-bi', stewardEmail:'exec-bi@dataflix.internal', universe:'Executive Intelligence', grain:'Hour × Genre', fresh:38, slaTarget:30, cost:39.6, rows:'412K', num:412000, match:95, status:'HEALTHY', desc:'Ready-to-use marketplace data product tracking watch hours, active viewers, and affinity by genre.', glossary:['Watch Hours','Active Viewers'], sampleSql:"SELECT genre, SUM(watch_hours) AS hours, SUM(active_viewers) AS viewers\nFROM DATAFLIX_MKT.EXECUTIVE.MART_CONTENT_KPI\nGROUP BY 1 ORDER BY hours DESC;", spark:[390,398,405,215,360,396,412], runs:['ok','ok','ok','ok','fail','warn','warn'], columns:[{name:'session_hour',type:'TIMESTAMP'},{name:'genre',type:'VARCHAR(64)'},{name:'watch_hours',type:'DOUBLE'},{name:'active_viewers',type:'BIGINT'},{name:'avg_affinity_min',type:'DOUBLE'}] },
+    { id:'ml_churn_features', fullName:'DATAFLIX_MKT.ML_STORE.ML_CHURN_FEATURES', displayName:'Churn Feature Store', certification:'GOLD', accessStatus:'AVAILABLE', refreshCadence:'Hourly', consumerCount:94, rating:4.9, tier:'Z3', engine:'ML', owner:'ml-recs', stewardEmail:'recs-ml@dataflix.internal', universe:'Revenue & Retention', grain:'One row / Member', fresh:67, slaTarget:60, cost:124.8, rows:'4.82M', num:4820000, match:96, status:'HEALTHY', desc:'Flagship Snowflake Feature Store powering churn propensity scoring and save-offer targeting.', glossary:['Feature Store','Churn Risk'], sampleSql:"SELECT plan_tier, COUNT(*) AS at_risk\nFROM DATAFLIX_MKT.ML_STORE.ML_CHURN_FEATURES\nWHERE watch_sec_7d < 1800 AND mrr_usd >= 15 GROUP BY 1;", spark:[4.6,4.63,4.66,4.2,4.55,4.75,4.82], runs:['ok','ok','ok','ok','warn','warn','ok'], columns:[{name:'user_id',type:'BIGINT'},{name:'plan_tier',type:'VARCHAR(32)'},{name:'mrr_usd',type:'DECIMAL(10,2)'},{name:'tenure_days',type:'INT'},{name:'watch_sec_7d',type:'DOUBLE'},{name:'affinity_score',type:'DOUBLE'}] },
+    { id:'bi_exec_dashboard', fullName:'DATAFLIX_MKT.EXECUTIVE.BI_EXEC_DASHBOARD', displayName:'Executive Board Summary', certification:'GOLD', accessStatus:'GRANTED', refreshCadence:'Hourly', consumerCount:340, rating:5.0, tier:'Z3', engine:'BI', owner:'exec-bi', stewardEmail:'exec-bi@dataflix.internal', universe:'Executive Intelligence', grain:'One row / Hour', fresh:54, slaTarget:60, cost:29.4, rows:'86.2K', num:86200, match:98, status:'HEALTHY', desc:'Board-ready summary uniting tracked MRR, total watch hours, active viewers, and engagement index.', glossary:['Tracked MRR','Engagement Index'], sampleSql:"SELECT * FROM DATAFLIX_MKT.EXECUTIVE.BI_EXEC_DASHBOARD\nORDER BY session_hour DESC LIMIT 10;", spark:[82,83,84,52,78,84,86.2], runs:['ok','ok','ok','ok','warn','ok','ok'], columns:[{name:'session_hour',type:'TIMESTAMP'},{name:'total_watch_hours',type:'DOUBLE'},{name:'total_viewers',type:'BIGINT'},{name:'tracked_mrr_usd',type:'DECIMAL(12,2)'},{name:'engagement_index',type:'DOUBLE'}] }
+  ];
+
+  const EDGES = [
+    {from:'users',to:'subscriptions',kind:'ER'},{from:'users',to:'watch_events',kind:'ER'},{from:'titles',to:'watch_events',kind:'ER'},
+    {from:'watch_events',to:'stg_watch_events',kind:'FLOW'},{from:'titles',to:'stg_watch_events',kind:'FLOW'},
+    {from:'users',to:'dim_users',kind:'FLOW'},{from:'subscriptions',to:'dim_users',kind:'FLOW'},
+    {from:'stg_watch_events',to:'fct_watch_sessions',kind:'FLOW'},
+    {from:'fct_watch_sessions',to:'int_title_affinity',kind:'FLOW'},{from:'titles',to:'int_title_affinity',kind:'FLOW'},
+    {from:'fct_watch_sessions',to:'mart_content_kpi',kind:'FLOW'},{from:'int_title_affinity',to:'mart_content_kpi',kind:'FLOW'},
+    {from:'dim_users',to:'ml_churn_features',kind:'FLOW'},{from:'fct_watch_sessions',to:'ml_churn_features',kind:'FLOW'},{from:'int_title_affinity',to:'ml_churn_features',kind:'FLOW'},
+    {from:'mart_content_kpi',to:'bi_exec_dashboard',kind:'FLOW'},{from:'ml_churn_features',to:'bi_exec_dashboard',kind:'FLOW'}
+  ];
+
+  const COL_EDGES = [
+    {fromTable:'users',fromCol:'email',toTable:'dim_users',toCol:'email_hash',transform:'SHA256'},
+    {fromTable:'users',fromCol:'user_id',toTable:'dim_users',toCol:'user_id',transform:'DIRECT'},
+    {fromTable:'subscriptions',fromCol:'mrr_usd',toTable:'dim_users',toCol:'mrr_usd',transform:'DERIVED'},
+    {fromTable:'watch_events',fromCol:'watch_ms',toTable:'stg_watch_events',toCol:'duration_sec',transform:'DERIVED'},
+    {fromTable:'stg_watch_events',fromCol:'duration_sec',toTable:'fct_watch_sessions',toCol:'total_sec',transform:'AGG'},
+    {fromTable:'fct_watch_sessions',fromCol:'total_sec',toTable:'mart_content_kpi',toCol:'watch_hours',transform:'AGG'},
+    {fromTable:'fct_watch_sessions',fromCol:'total_sec',toTable:'ml_churn_features',toCol:'watch_sec_7d',transform:'AGG'},
+    {fromTable:'dim_users',fromCol:'mrr_usd',toTable:'ml_churn_features',toCol:'mrr_usd',transform:'DIRECT'},
+    {fromTable:'mart_content_kpi',fromCol:'watch_hours',toTable:'bi_exec_dashboard',toCol:'total_watch_hours',transform:'AGG'},
+    {fromTable:'ml_churn_features',fromCol:'mrr_usd',toTable:'bi_exec_dashboard',toCol:'tracked_mrr_usd',transform:'AGG'}
+  ];
+
+  const ENG_THEME = {
+    PG:{a:'#172554',b:'#0a0c14',accent:'#60a5fa'}, KAFKA:{a:'#4c0519',b:'#0f070c',accent:'#fb7185'},
+    DBT:{a:'#431407',b:'#0f0906',accent:'#fb923c'}, SQL:{a:'#083344',b:'#070c12',accent:'#38bdf8'},
+    ML:{a:'#064e3b',b:'#060f0d',accent:'#34d399'}, BI:{a:'#3b0764',b:'#0d0713',accent:'#c084fc'}
+  };
+  const RUN_COL = { ok:'#8cc9b2', warn:'#d1b481', drift:'#d1b481', fail:'#e57373' };
+
+  const state = {
+    theme:'dark', view:'landing', query:'', domain:'all', filter:'all', sort:'popular', layout:'grid',
+    spotlight:'fct_watch_sessions', myList:new Set(['dim_users','fct_watch_sessions','ml_churn_features']),
+    requests:[], selNode:null, selCol:null, panX:40, panY:40, zoom:0.62
+  };
+  const nodeMap = new Map(NODES.map(n=>[n.id,n]));
+
+  function toast(msg){
+    const el=document.getElementById('toast'); document.getElementById('toast-msg').textContent=msg;
+    el.classList.remove('hidden'); clearTimeout(toast._t); toast._t=setTimeout(()=>el.classList.add('hidden'),2600);
+  }
+
+  function downAll(id){
+    const s=new Set(), q=[id];
+    while(q.length){ const u=q.shift(); for(const e of EDGES) if(e.from===u&&!s.has(e.to)){s.add(e.to);q.push(e.to);} }
+    return Array.from(s);
+  }
+
+  const DOMAIN_THEME = {
+    'Member Identity':       { a:'#132420', b:'#0d0f13', line:'#8cc9b2', tint:'rgba(140,201,178,0.16)' },
+    'Revenue & Retention':   { a:'#191d30', b:'#0d0f13', line:'#9aa8de', tint:'rgba(154,168,222,0.16)' },
+    'Playback Telemetry':    { a:'#102127', b:'#0d0f13', line:'#7ec0cf', tint:'rgba(126,192,207,0.16)' },
+    'Catalog & Taste':       { a:'#1d192b', b:'#0d0f13', line:'#a89fd4', tint:'rgba(168,159,212,0.16)' },
+    'Executive Intelligence':{ a:'#261e14', b:'#0d0f13', line:'#d1b481', tint:'rgba(209,180,129,0.16)' }
+  };
+  const COL_TYPE_COLORS = { pk:'#7ec0cf', num:'#9aa8de', time:'#d1b481', text:'#9ca3af', pii:'#e57373' };
+
+  function colBreakdown(n){
+    const c = { pk:0, num:0, time:0, text:0, pii:0 };
+    for(const col of n.columns){
+      const t = col.type.toUpperCase();
+      if(col.pii) c.pii++;
+      else if(col.isPk || col.name.endsWith('_id')) c.pk++;
+      else if(/INT|DOUBLE|DECIMAL|FLOAT|NUM/.test(t)) c.num++;
+      else if(/TIME|DATE/.test(t)) c.time++;
+      else c.text++;
+    }
+    return c;
+  }
+
+  function schemaTag(n){
+    const parts = n.fullName.split('.');
+    return parts.length >= 2 ? parts[1] : n.id.toUpperCase();
+  }
+
+  function statusPill(n, bridge=''){
+    if(bridge) return `<span class="tile-pill pii">${bridge}</span>`;
+    if(n.certification==='GOLD') return `<span class="tile-pill gold">GOLD</span>`;
+    if(n.fresh<=2) return `<span class="tile-pill live">LIVE</span>`;
+    if(n.columns.some(c=>c.pii==='EXPOSED')) return `<span class="tile-pill pii">PII</span>`;
+    if(n.certification==='CERTIFIED') return `<span class="tile-pill cert">CERTIFIED</span>`;
+    return `<span class="tile-pill">INTERNAL</span>`;
+  }
+
+  function metadataSvg(n, variant='tile'){
+    const th = DOMAIN_THEME[n.universe] || DOMAIN_THEME['Executive Intelligence'];
+    const isHero = variant==='hero', isPoster = variant==='poster';
+    const W = isHero?1280 : isPoster?200 : 300;
+    const H = isHero?440 : isPoster?280 : 176;
+    const gid = `m${n.id}${variant}${Math.random().toString(36).slice(2,5)}`;
+    const ins = EDGES.filter(e=>e.to===n.id).length;
+    const outs = EDGES.filter(e=>e.from===n.id).length;
+    const inN = Math.min(3, ins), outN = Math.min(3, outs);
+    const cb = colBreakdown(n), tot = Math.max(1, n.columns.length);
+    const wm = schemaTag(n);
+
+    // Lineage schematic geometry (upstream -> central table -> downstream)
+    const cx = isHero ? W*0.72 : W*0.50;
+    const cy = isHero ? H*0.48 : isPoster ? H*0.56 : H*0.43;
+    const cw = isHero ? 124 : isPoster ? 54 : 58;
+    const ch = isHero ? 86 : isPoster ? 42 : 40;
+    const gap = isHero ? 88 : isPoster ? 28 : 44;
+    const sw = isHero ? 56 : isPoster ? 22 : 28;
+    const sh = isHero ? 18 : isPoster ? 9 : 9;
+    const stroke = th.line;
+
+    const sideBoxes = (count, dir) => {
+      if(!count) return '';
+      const x = dir<0 ? cx - cw/2 - gap - sw : cx + cw/2 + gap;
+      const anchorFrom = dir<0 ? x + sw : cx + cw/2;
+      const anchorTo = dir<0 ? cx - cw/2 : x;
+      const spread = isHero ? 36 : isPoster ? 16 : 16;
+      return Array.from({length:count}, (_,i)=>{
+        const y = cy + (i - (count-1)/2)*spread;
+        const mid = (anchorFrom + anchorTo)/2;
+        return `<path d="M ${anchorFrom.toFixed(1)} ${dir<0?y.toFixed(1):cy.toFixed(1)} C ${mid.toFixed(1)} ${dir<0?y.toFixed(1):cy.toFixed(1)}, ${mid.toFixed(1)} ${dir<0?cy.toFixed(1):y.toFixed(1)}, ${anchorTo.toFixed(1)} ${dir<0?cy.toFixed(1):y.toFixed(1)}" fill="none" stroke="${stroke}" stroke-opacity="0.34" stroke-width="${isHero?1.6:1}"/>` +
+               `<rect x="${x.toFixed(1)}" y="${(y-sh/2).toFixed(1)}" width="${sw}" height="${sh}" rx="2.5" fill="${stroke}" fill-opacity="0.06" stroke="${stroke}" stroke-opacity="0.34" stroke-width="${isHero?1.2:0.9}"/>`;
+      }).join('');
+    };
+
+    const rowCount = Math.min(4, Math.max(2, Math.round(n.columns.length/2)));
+    const rowLines = Array.from({length:rowCount}, (_,i)=>{
+      const ry = cy - ch/2 + (isHero?22:12) + i*((ch-(isHero?28:16))/Math.max(1,rowCount));
+      return `<line x1="${(cx-cw/2+(isHero?10:6)).toFixed(1)}" y1="${ry.toFixed(1)}" x2="${(cx+cw/2-(isHero?10:6)).toFixed(1)}" y2="${ry.toFixed(1)}" stroke="${stroke}" stroke-opacity="${i===0?0.46:0.2}" stroke-width="${isHero?1.6:1}"/>`;
+    }).join('');
+
+    // Proportional column-type strip (real metadata distribution)
+    const barW = isHero ? 360 : isPoster ? 148 : 220;
+    const barX = isHero ? cx - barW/2 : (W - barW)/2;
+    const barY = isHero ? H*0.72 : isPoster ? H*0.72 : H*0.64;
+    const barH = isHero ? 6 : 3.5;
+    let curX = barX;
+    const segs = ['pk','num','time','text','pii'].map(k=>{
+      if(!cb[k]) return '';
+      const w = (cb[k]/tot)*barW - 1.5;
+      const rect = `<rect x="${curX.toFixed(1)}" y="${barY.toFixed(1)}" width="${Math.max(2,w).toFixed(1)}" height="${barH}" rx="1.5" fill="${COL_TYPE_COLORS[k]}" fill-opacity="0.58"/>`;
+      curX += (cb[k]/tot)*barW;
+      return rect;
+    }).join('');
+
+    // Quiet 7-day volume silhouette for vertical posters (2:3) and hero
+    let barsSvg = '';
+    if(isPoster || isHero){
+      const min = Math.min(...n.spark), max = Math.max(...n.spark), rng = max-min||1;
+      const bw = isHero ? 16 : 8, bg = isHero ? 12 : 7;
+      const totalBW = n.spark.length*bw + (n.spark.length-1)*bg;
+      const bx0 = isHero ? cx - totalBW/2 : (W - totalBW)/2;
+      const baseY = isHero ? H*0.30 : H*0.39;
+      const maxBH = isHero ? 56 : 54;
+      barsSvg = n.spark.map((v,i)=>{
+        const h = 10 + ((v-min)/rng)*(maxBH-10);
+        const rc = n.runs[i];
+        const col = rc==='fail'?'#e57373':rc==='drift'||rc==='warn'?'#d1b481':stroke;
+        return `<rect x="${(bx0+i*(bw+bg)).toFixed(1)}" y="${(baseY-h).toFixed(1)}" width="${bw}" height="${h.toFixed(1)}" rx="1.5" fill="${col}" fill-opacity="${i===n.spark.length-1?0.52:0.24}" stroke="${col}" stroke-opacity="0.34" stroke-width="0.7"/>`;
+      }).join('');
+    }
+
+    // Whisper-quiet 7-day cadence ticks neatly beside the top-left D mark
+    const ticksSvg = !isPoster && !isHero ? n.runs.map((r,i)=>{
+      const tx = 31 + i*5.5;
+      const h = r==='fail'?10:r==='drift'?8:6;
+      const col = r==='fail'?'#e57373':r==='drift'||r==='warn'?'#d1b481':stroke;
+      return `<rect x="${tx}" y="${22-h}" width="3.2" height="${h}" rx="1" fill="${col}" fill-opacity="${r==='ok'?0.42:0.82}"/>`;
+    }).join('') : '';
+
+    return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" style="width:100%;height:100%;display:block;">
+      <defs>
+        <linearGradient id="${gid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${th.a}"/><stop offset="100%" stop-color="${th.b}"/></linearGradient>
+        <radialGradient id="${gid}r" cx="${isHero?'72%':'50%'}" cy="38%" r="62%"><stop offset="0%" stop-color="${th.tint}"/><stop offset="100%" stop-color="transparent"/></radialGradient>
+      </defs>
+      <rect width="${W}" height="${H}" fill="url(#${gid})"/>
+      <rect width="${W}" height="${H}" fill="url(#${gid}r)"/>
+      <text x="${isHero?W*0.72:W*0.50}" y="${isHero?H*0.85:isPoster?H*0.83:H*0.82}" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="${isHero?62:isPoster?26:34}" font-weight="800" letter-spacing="0.1em" fill="${stroke}" fill-opacity="0.08">${wm}</text>
+      ${barsSvg}
+      ${sideBoxes(inN,-1)}
+      ${sideBoxes(outN,1)}
+      <rect x="${(cx-cw/2).toFixed(1)}" y="${(cy-ch/2).toFixed(1)}" width="${cw}" height="${ch}" rx="${isHero?6:4}" fill="#0d0f13" fill-opacity="0.55" stroke="${stroke}" stroke-opacity="0.58" stroke-width="${isHero?1.5:1.1}"/>
+      <rect x="${(cx-cw/2).toFixed(1)}" y="${(cy-ch/2).toFixed(1)}" width="${cw}" height="${isHero?13:7}" rx="${isHero?5:3}" fill="${stroke}" fill-opacity="0.18"/>
+      ${rowLines}
+      ${segs}
+      ${ticksSvg}
+      ${!isHero?`<text x="${(W/2).toFixed(1)}" y="${(barY+13).toFixed(1)}" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="8" fill="${stroke}" fill-opacity="0.44">${ins} in · ${n.columns.length} cols · ${outs} out</text>`:''}
+    </svg>`;
+  }
+
+  function constellationSvg(n, isHero){ return metadataSvg(n, isHero?'hero':'tile'); }
+
+  function cardHtml(n, mode='grid', bridge=''){
+    const isPoster = mode==='poster', isRail = mode==='rail';
+    const pct = Math.min(100, Math.round((n.fresh/Math.max(1,n.slaTarget))*100));
+    const bar = n.fresh>n.slaTarget ? '#e50914' : pct>80 ? '#d1b481' : '#8cc9b2';
+    return `<article class="title-card${isRail?' rail-card':''}${isPoster?' poster-card':''}" data-open="${n.id}" data-hover-id="${n.id}">
+      <div class="card-art">${metadataSvg(n, isPoster?'poster':'tile')}</div><div class="card-scrim"></div>
+      <div class="card-body">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <span class="d-mark">D</span>
+          ${statusPill(n, bridge)}
+        </div>
+        <div>
+          <div class="tile-title">${n.displayName}</div>
+          <div class="tile-sub">${n.grain} · ${n.refreshCadence}</div>
+        </div>
+      </div>
+      <div class="card-prog"><i style="width:${pct}%;background:${bar};opacity:${n.fresh>n.slaTarget?0.95:0.55};"></i></div>
+    </article>`;
+  }
+
+  const hoverEl = document.getElementById('hover-card');
+  let hoverShowT = null, hoverHideT = null, activeHoverId = null;
+
+  function renderHoverContent(n){
+    const pct = Math.min(100, Math.round(Math.max(0, 1 - (n.fresh/Math.max(1,n.slaTarget))*0.06)*100));
+    const isBreach = n.fresh > n.slaTarget;
+    const piiTag = n.columns.some(c=>c.pii==='HASHED') ? 'PII Masked' : n.columns.some(c=>c.pii==='EXPOSED') ? 'Restricted PII' : 'Open Access';
+    const cb = colBreakdown(n);
+    const legend = [['pk','ID'],['num','Metric'],['time','Time'],['text','Text'],['pii','PII']]
+      .filter(([k])=>cb[k]>0).map(([k,lbl])=>`<span><i class="nf-dot" style="background:${COL_TYPE_COLORS[k]}"></i>${lbl}</span>`).join('');
+    hoverEl.innerHTML = `
+      <div class="nf-hover-art">
+        <div class="card-art">${metadataSvg(n,'tile')}</div>
+        <div class="card-scrim"></div>
+        <div class="card-body" style="padding:11px 14px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;"><span class="d-mark">D</span>${statusPill(n)}</div>
+          <div><div class="tile-title" style="font-size:16px;">${n.displayName}</div><div class="tile-sub" style="font-family:ui-monospace,Menlo,monospace;font-size:9.5px;">${n.fullName}</div></div>
+        </div>
+      </div>
+      <div class="nf-hover-drawer">
+        <div class="nf-actions">
+          <div class="nf-act-left">
+            <button class="nf-play" data-h-trace="${n.id}">▶ Lineage</button>
+            <button class="nf-icon-btn" data-h-list="${n.id}" title="${state.myList.has(n.id)?'Remove from My List':'Add to My List'}">${state.myList.has(n.id)?'✓':'+'}</button>
+            ${n.accessStatus==='REQUEST_ACCESS'?`<button class="nf-icon-btn accent" data-h-req="${n.id}" title="Request Access">⚿</button>`:`<button class="nf-icon-btn" data-h-copy="${n.id}" title="Copy Snowsight SQL">⌗</button>`}
+          </div>
+          <button class="nf-icon-btn" data-h-open="${n.id}" title="Open Story Sheet">⌄</button>
+        </div>
+        <div class="nf-meta-line">
+          <span style="color:${isBreach?'#fca5a5':'#8cc9b2'};font-weight:700;">${isBreach?`${n.fresh}m lag`:`${pct}% Fresh`}</span>
+          <span class="nf-meta-box${n.certification==='GOLD'?' gold':''}">${n.certification}</span>
+          <span>${n.rows} rows</span>
+          <span>·</span>
+          <span>${n.columns.length} cols</span>
+        </div>
+        <p class="nf-synopsis">${n.desc}</p>
+        <div class="nf-tags">
+          <span>${n.universe} · ${n.refreshCadence} · ${piiTag}</span>
+          <span class="nf-col-legend">${legend}</span>
+        </div>
+      </div>`;
+    hoverEl.querySelector('[data-h-trace]').onclick = ()=>{ hideHoverCard(true); state.selNode=n.id; state.selCol=null; setView('table'); };
+    hoverEl.querySelector('[data-h-list]').onclick = ()=>{ toggleList(n.id); renderHoverContent(n); };
+    const rq = hoverEl.querySelector('[data-h-req]');
+    if(rq) rq.onclick = ()=>{ hideHoverCard(true); openReq(n.id); };
+    const cp = hoverEl.querySelector('[data-h-copy]');
+    if(cp) cp.onclick = ()=>{ navigator.clipboard?.writeText(n.sampleSql); toast('Copied Snowsight SQL'); };
+    hoverEl.querySelector('[data-h-open]').onclick = ()=>{ hideHoverCard(true); openDetail(n.id); };
+  }
+
+  function showHoverCard(cardEl){
+    const id = cardEl.dataset.hoverId;
+    const n = nodeMap.get(id); if(!n) return;
+    if(activeHoverId === id && hoverEl.classList.contains('open')) return;
+    activeHoverId = id;
+    renderHoverContent(n);
+    const rect = cardEl.getBoundingClientRect();
+    const cw = 344, ch = 318, pad = 14;
+    let left = rect.left + rect.width/2 - cw/2;
+    let top = rect.top + rect.height/2 - ch/2;
+    left = Math.max(pad, Math.min(window.innerWidth - cw - pad, left));
+    top = Math.max(68, Math.min(window.innerHeight - ch - pad, top));
+    hoverEl.style.left = `${Math.round(left)}px`;
+    hoverEl.style.top = `${Math.round(top)}px`;
+    hoverEl.classList.add('open');
+    hoverEl.setAttribute('aria-hidden','false');
+  }
+
+  function hideHoverCard(immediate=false){
+    clearTimeout(hoverShowT);
+    clearTimeout(hoverHideT);
+    if(immediate){ hoverEl.classList.remove('open'); hoverEl.setAttribute('aria-hidden','true'); activeHoverId=null; return; }
+    hoverHideT = setTimeout(()=>{ hoverEl.classList.remove('open'); hoverEl.setAttribute('aria-hidden','true'); activeHoverId=null; }, 120);
+  }
+
+  hoverEl.addEventListener('pointerenter', ()=>clearTimeout(hoverHideT));
+  hoverEl.addEventListener('pointerleave', ()=>hideHoverCard(false));
+  document.addEventListener('scroll', ()=>hideHoverCard(true), true);
+
+  function bindHoverCards(root){
+    root.querySelectorAll('[data-hover-id]').forEach(el=>{
+      el.addEventListener('pointerenter', ()=>{
+        clearTimeout(hoverHideT);
+        clearTimeout(hoverShowT);
+        hoverShowT = setTimeout(()=>showHoverCard(el), 190);
+      });
+      el.addEventListener('pointerleave', ()=>{
+        clearTimeout(hoverShowT);
+        hideHoverCard(false);
+      });
+    });
+  }
+
+  function renderLanding(){
+    const domains=new Map(); NODES.forEach(n=>domains.set(n.universe,(domains.get(n.universe)||0)+1));
+    const q=state.query.trim().toLowerCase();
+    let list=NODES.filter(n=>{
+      if(state.domain!=='all'&&n.universe!==state.domain)return false;
+      if(state.filter==='certified'&&n.certification!=='GOLD'&&n.certification!=='CERTIFIED')return false;
+      if(state.filter==='granted'&&n.accessStatus!=='GRANTED')return false;
+      if(state.filter==='available'&&n.accessStatus!=='AVAILABLE')return false;
+      if(state.filter==='request'&&n.accessStatus!=='REQUEST_ACCESS')return false;
+      if(state.filter==='pii'&&!n.columns.some(c=>c.pii))return false;
+      if(q){ const h=[n.id,n.displayName,n.fullName,n.universe,n.owner,n.desc,...n.glossary,...n.columns.map(c=>`${c.name} ${c.desc||''}`)].join(' ').toLowerCase(); if(!h.includes(q))return false; }
+      return true;
+    });
+    list=[...list].sort((a,b)=>state.sort==='popular'?b.consumerCount-a.consumerCount:state.sort==='rating'?b.rating-a.rating:state.sort==='fresh'?a.fresh-b.fresh:a.displayName.localeCompare(b.displayName));
+
+    const certified=NODES.filter(n=>n.certification==='GOLD'||n.certification==='CERTIFIED').length;
+    const ready=NODES.filter(n=>n.accessStatus!=='REQUEST_ACCESS').length;
+    const consumers=NODES.reduce((s,n)=>s+n.consumerCount,0);
+
+    const root=document.getElementById('view-landing');
+    root.innerHTML=`
+      <section class="home-hero"><div class="home-hero-glow"></div><div class="home-inner">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;"><span class="d-badge">D</span><span style="font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-muted);">SNOWFLAKE INTERNAL MARKETPLACE · SPCS DEMO PREVIEW</span></div>
+        <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:18px;flex-wrap:wrap;">
+          <div><h1 class="home-title">Discover trusted data products</h1><p class="home-sub">Browse every internal listing in one place—preview descriptions, column comments, lineage, and request access in a single click.</p></div>
+          <button class="df-btn cta2" id="go-market">✦ Explore Curated Shelves</button>
+        </div>
+        <div class="home-search">
+          <span style="color:var(--brand);font-size:16px;">⌕</span>
+          <input id="home-q" type="text" value="${state.query.replace(/"/g,'&quot;')}" placeholder="Search data products, Snowflake tables, columns, glossary terms, or owners…" />
+          ${state.query?`<button id="home-q-clr" style="background:transparent;border:0;color:var(--ink-dim);cursor:pointer;font-size:15px;">✕</button>`:''}
+        </div>
+        <div class="home-kpis">
+          <div class="kpi"><span class="kpi-v">${NODES.length}</span><span class="kpi-l">Data Products</span></div>
+          <div class="kpi"><span class="kpi-v" style="color:var(--warn);">${certified}</span><span class="kpi-l">Gold &amp; Certified</span></div>
+          <div class="kpi"><span class="kpi-v" style="color:var(--ok);">${ready}</span><span class="kpi-l">Preview / Ready</span></div>
+          <div class="kpi"><span class="kpi-v" style="color:var(--sky);">${consumers.toLocaleString()}</span><span class="kpi-l">Active Consumers</span></div>
+          <div class="kpi"><span class="kpi-v">44</span><span class="kpi-l">Column Lineage Links</span></div>
+        </div>
+      </div></section>
+      <div class="home-body">
+        <h2 class="sec-title">Browse by Domain</h2>
+        <div class="domain-grid">
+          <button class="domain-tile${state.domain==='all'?' active':''}" data-dom="all"><span style="font-size:13px;font-weight:700;">All Domains</span><span style="font-family:ui-monospace,Menlo,monospace;font-size:11px;color:var(--ink-dim);">${NODES.length} products</span></button>
+          ${Array.from(domains.entries()).map(([k,v])=>`<button class="domain-tile${state.domain===k?' active':''}" data-dom="${k}"><span style="font-size:13px;font-weight:700;">${k}</span><span style="font-family:ui-monospace,Menlo,monospace;font-size:11px;color:var(--ink-dim);">${v} products</span></button>`).join('')}
+        </div>
+        <div class="toolbar">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <h2 class="sec-title">All Data Products <span style="font-family:ui-monospace,Menlo,monospace;font-size:13px;color:var(--ink-dim);">(${list.length})</span></h2>
+            ${(state.query||state.domain!=='all'||state.filter!=='all')?`<button id="clr-all" class="df-btn" style="padding:4px 10px;font-size:11px;color:var(--brand);">Clear filters</button>`:''}
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <select id="home-sort" class="df-btn" style="padding:6px 10px;font-size:12px;">
+              <option value="popular"${state.sort==='popular'?' selected':''}>Sort: Most Popular</option>
+              <option value="rating"${state.sort==='rating'?' selected':''}>Sort: Top Rated</option>
+              <option value="fresh"${state.sort==='fresh'?' selected':''}>Sort: Freshest First</option>
+              <option value="alpha"${state.sort==='alpha'?' selected':''}>Sort: Name (A–Z)</option>
+            </select>
+            <div class="view-toggle">
+              <button class="view-btn${state.layout==='grid'?' active':''}" data-lay="grid">▦ Cards</button>
+              <button class="view-btn${state.layout==='table'?' active':''}" data-lay="table">☰ Table</button>
+            </div>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;overflow-x:auto;margin-bottom:16px;scrollbar-width:none;">
+          ${[['all','All'],['certified','Gold & Certified'],['granted','Ready in Snowsight'],['available','Available'],['request','Request Access'],['pii','Contains PII / Masked']].map(([k,l])=>`<button class="genre-pill${state.filter===k?' active':''}" data-fil="${k}">${l}</button>`).join('')}
+        </div>
+        ${list.length===0?`<div style="padding:40px;text-align:center;border:1px dashed var(--border-strong);border-radius:12px;color:var(--ink-muted);">No matching data products.</div>`:
+          state.layout==='grid'?`<div class="grid-cards">${list.map(n=>cardHtml(n,'grid')).join('')}</div>`:
+          `<div class="tbl-wrap"><table class="dir"><thead><tr><th>Data Product</th><th>Domain</th><th>Certification</th><th>Access</th><th>Freshness</th><th>Volume</th><th>Consumers</th><th style="text-align:right;">Actions</th></tr></thead><tbody>
+            ${list.map(n=>`<tr data-open="${n.id}">
+              <td><div style="font-weight:700;font-size:13.5px;">${n.displayName} ${n.columns.some(c=>c.pii==='HASHED')?'<span class="meta-tag gold" style="padding:0 5px;font-size:9px;">MASKED</span>':n.columns.some(c=>c.pii==='EXPOSED')?'<span class="meta-tag brand" style="padding:0 5px;font-size:9px;">PII</span>':''}</div><div style="font-family:ui-monospace,Menlo,monospace;font-size:11px;color:var(--ink-dim);margin-top:2px;">${n.fullName}</div></td>
+              <td style="font-size:12.5px;color:var(--ink-muted);">${n.universe}</td>
+              <td><span class="meta-tag ${n.certification==='GOLD'?'gold':n.certification==='CERTIFIED'?'ok':''}">${n.certification}</span></td>
+              <td><span class="meta-tag ${n.accessStatus==='GRANTED'?'ok':n.accessStatus==='REQUEST_ACCESS'?'gold':'sky'}">${n.accessStatus==='GRANTED'?'✓ Ready':n.accessStatus==='REQUEST_ACCESS'?'Request Access':'Available'}</span></td>
+              <td><div style="font-family:ui-monospace,Menlo,monospace;font-size:12px;">${n.fresh}m ago</div><div style="font-size:10.5px;color:var(--ink-dim);">${n.refreshCadence}</div></td>
+              <td><div style="font-family:ui-monospace,Menlo,monospace;font-size:12px;">${n.rows}</div><div style="font-size:10.5px;color:var(--ink-dim);">${n.columns.length} cols</div></td>
+              <td style="font-size:12px;">${n.consumerCount} · <span style="color:var(--warn);">★ ${n.rating.toFixed(1)}</span></td>
+              <td onclick="event.stopPropagation()"><div style="display:flex;justify-content:flex-end;gap:6px;"><button class="df-btn" style="padding:5px 9px;font-size:11px;" data-trace="${n.id}">Lineage</button>${n.accessStatus==='REQUEST_ACCESS'?`<button class="df-btn brand" style="padding:5px 9px;font-size:11px;" data-req="${n.id}">Request</button>`:''}</div></td>
+            </tr>`).join('')}
+          </tbody></table></div>`}
+      </div>`;
+
+    document.getElementById('go-market').onclick=()=>setView('market');
+    const qi=document.getElementById('home-q');
+    qi.oninput=e=>{ state.query=e.target.value; renderLanding(); const el=document.getElementById('home-q'); el.focus(); el.setSelectionRange(el.value.length,el.value.length); };
+    const qc=document.getElementById('home-q-clr'); if(qc) qc.onclick=()=>{ state.query=''; renderLanding(); };
+    const ca=document.getElementById('clr-all'); if(ca) ca.onclick=()=>{ state.query=''; state.domain='all'; state.filter='all'; renderLanding(); };
+    document.getElementById('home-sort').onchange=e=>{ state.sort=e.target.value; renderLanding(); };
+    root.querySelectorAll('[data-dom]').forEach(b=>b.onclick=()=>{ state.domain=b.dataset.dom; renderLanding(); });
+    root.querySelectorAll('[data-fil]').forEach(b=>b.onclick=()=>{ state.filter=b.dataset.fil; renderLanding(); });
+    root.querySelectorAll('[data-lay]').forEach(b=>b.onclick=()=>{ state.layout=b.dataset.lay; renderLanding(); });
+    bindActions(root);
+  }
+
+  function renderMarket(){
+    const spot=nodeMap.get(state.spotlight)||NODES[0];
+    const top=[...NODES].sort((a,b)=>b.consumerCount-a.consumerCount).slice(0,6);
+    const cert=NODES.filter(n=>n.certification==='GOLD'||n.certification==='CERTIFIED');
+    const pii=NODES.filter(n=>n.columns.some(c=>c.pii));
+    const el=document.getElementById('view-market');
+    el.innerHTML=`
+      <section class="hero">
+        <div class="card-art">${constellationSvg(spot,true)}</div><div class="hero-scrim-l"></div><div class="hero-scrim-b"></div>
+        <div style="position:relative;z-index:2;max-width:640px;">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;"><span class="d-badge">D</span><span style="font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-muted);">SNOWFLAKE MARKETPLACE · ${spot.universe}</span><span class="meta-tag ok">${spot.certification}</span></div>
+          <h1 style="margin:0;font-size:clamp(30px,4.2vw,50px);font-weight:900;line-height:1.05;">${spot.displayName}</h1>
+          <p style="margin:12px 0 0;font-size:14px;color:var(--ink-muted);">${spot.desc}</p>
+          <div style="margin-top:20px;display:flex;gap:10px;flex-wrap:wrap;">
+            <button class="df-btn cta" data-trace="${spot.id}">▶ Explore Lineage</button>
+            <button class="df-btn cta2" data-open="${spot.id}">ℹ Story Sheet</button>
+            <button class="df-btn cta2" id="m-list">${state.myList.has(spot.id)?'✓ In List':'+ My List'}</button>
+          </div>
+        </div>
+      </section>
+      <section class="shelf"><div class="shelf-head"><h2 class="sec-title">Certified Marketplace Picks</h2><span style="font-size:11.5px;color:var(--ink-dim);">Hover any tile for details</span></div><div class="shelf-rail">${cert.map(n=>cardHtml(n,'rail')).join('')}</div></section>
+      <section class="shelf"><div class="shelf-head"><h2 class="sec-title">Top Impact in Dataflix</h2><span style="font-size:11.5px;color:var(--ink-dim);">Ranked by active consumers</span></div><div class="shelf-rail">${top.map((n,i)=>`<div class="top-item"><span class="top-num">${i+1}</span>${cardHtml(n,'poster')}</div>`).join('')}</div></section>
+      <section class="shelf"><div class="shelf-head"><h2 class="sec-title">Privacy &amp; PII Vaults</h2></div><div class="shelf-rail">${pii.map(n=>cardHtml(n,'rail',n.columns.some(c=>c.pii==='HASHED')?'MASKED':'PII')).join('')}</div></section>`;
+    document.getElementById('m-list').onclick=()=>toggleList(spot.id);
+    bindActions(el);
+  }
+
+  function renderMyList(){
+    const el=document.getElementById('view-mylist');
+    const saved=Array.from(state.myList).map(id=>nodeMap.get(id)).filter(Boolean);
+    el.innerHTML=`<div style="padding:90px 40px 40px;max-width:1360px;margin:0 auto;">
+      <h1 class="home-title">My List</h1><p class="home-sub" style="margin-bottom:24px;">Saved data products and pending access requests (${state.requests.length}).</p>
+      <div class="grid-cards">${saved.map(n=>cardHtml(n,'grid')).join('')}</div>
+      ${state.requests.length?`<h2 class="sec-title" style="margin:32px 0 12px;">Pending Access Requests</h2>${state.requests.map(r=>`<div style="padding:12px 16px;border-radius:12px;background:var(--surface);border:1px solid var(--border);margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;"><div><div style="font-weight:700;font-size:13px;">${r.id} · ${r.fullName}</div><div style="font-size:11px;color:var(--ink-dim);">${r.email} → ${r.role}</div></div><span class="meta-tag gold">PENDING</span></div>`).join('')}`:''}
+    </div>`;
+    bindActions(el);
+  }
+
+  function renderLineage(){
+    const isCol=state.view==='column', CARD_W=228, GAP=104, RGAP=30;
+    const ranks={Z1:0,Z2:1,Z3:2}; const cols=[NODES.filter(n=>n.tier==='Z1'),NODES.filter(n=>n.tier==='Z2'),NODES.filter(n=>n.tier==='Z3')];
+    const names=['Sources (Z1)','Silver Studio (Z2)','Gold & ML (Z3)'];
+    const pos=new Map(); let bands='';
+    const getH=n=>isCol?56+n.columns.length*29+10:76;
+    const maxH=Math.max(...cols.map(l=>l.reduce((a,n)=>a+getH(n),0)+(l.length-1)*RGAP));
+    cols.forEach((l,ci)=>{
+      const x=48+ci*(CARD_W+GAP); let y=68+(maxH-(l.reduce((a,n)=>a+getH(n),0)+(l.length-1)*RGAP))/2;
+      l.forEach(n=>{ pos.set(n.id,{x,y,h:getH(n)}); y+=getH(n)+RGAP; });
+      bands+=`<div class="rank-band" style="left:${x-16}px;top:48px;width:${CARD_W+32}px;height:${maxH+40}px;"><span class="rank-label">${names[ci]}</span></div>`;
+    });
+    document.getElementById('bands').innerHTML=bands;
+    const nodesEl=document.getElementById('nodes');
+    nodesEl.innerHTML=NODES.map(n=>{
+      const p=pos.get(n.id); const th=ENG_THEME[n.engine]||ENG_THEME.SQL;
+      const dim=state.selNode&&state.selNode!==n.id&&!EDGES.some(e=>(e.from===state.selNode&&e.to===n.id)||(e.to===state.selNode&&e.from===n.id));
+      const colHtml=isCol?`<div style="padding:4px 0;">${n.columns.map(c=>{
+        const isA=state.selCol&&state.selCol.t===n.id&&state.selCol.c===c.name;
+        const isT=state.selCol&&COL_EDGES.some(e=>(e.fromTable===state.selCol.t&&e.fromCol===state.selCol.c&&e.toTable===n.id&&e.toCol===c.name)||(e.toTable===state.selCol.t&&e.toCol===state.selCol.c&&e.fromTable===n.id&&e.fromCol===c.name));
+        return `<div class="col-row${isA?' active':isT?' traced':''}" data-ct="${n.id}" data-cc="${c.name}"><span class="truncate">${c.name}${c.pii==='EXPOSED'?' <span style="color:var(--brand)">●</span>':c.pii==='HASHED'?' <span style="color:var(--warn)">◆</span>':''}</span><span style="font-size:10px;color:var(--ink-dim);">${c.type.replace(/\(.*\)/,'')}</span></div>`;
+      }).join('')}</div>`:'';
+      return `<div class="node-card${state.selNode===n.id?' selected':''}${dim&&!isCol?' dimmed':''}" data-nid="${n.id}" style="left:${p.x}px;top:${p.y}px;border-top:2.5px solid ${th.accent};">
+        <div style="padding:11px 12px 9px;${isCol?'border-bottom:1px solid var(--border);':''}">
+          <div style="display:flex;justify-content:space-between;font-family:ui-monospace,Menlo,monospace;font-size:9.5px;font-weight:700;"><span style="color:${th.accent};">${n.engine}</span><span style="color:var(--ink-dim);">${n.rows}</span></div>
+          <div style="font-size:12.5px;font-weight:700;margin-top:2px;">${n.displayName}</div>
+          <div style="font-family:ui-monospace,Menlo,monospace;font-size:10px;color:var(--ink-dim);margin-top:2px;">${n.id}</div>
+        </div>${colHtml}</div>`;
+    }).join('');
+
+    let wires='', labels='';
+    if(!isCol){
+      EDGES.forEach(e=>{
+        const a=pos.get(e.from), b=pos.get(e.to); if(!a||!b)return;
+        const same=Math.abs(a.x-b.x)<10, x1=a.x+CARD_W, y1=a.y+38, x2=same?b.x+CARD_W:b.x, y2=b.y+38;
+        const d=same?`M ${x1} ${y1} C ${x1+34} ${y1}, ${x2+34} ${y2}, ${x2} ${y2}`:`M ${x1} ${y1} C ${x1+Math.max(46,Math.abs(x2-x1)*.48)} ${y1}, ${x2-Math.max(46,Math.abs(x2-x1)*.48)} ${y2}, ${x2} ${y2}`;
+        const act=state.selNode&&(e.from===state.selNode||e.to===state.selNode);
+        wires+=`<path class="wire-path${state.selNode&&!act?' dimmed':act?' active':''}" d="${d}"/>`;
+      });
+    } else {
+      const rp=new Map(); nodesEl.querySelectorAll('.node-card').forEach(ce=>{ const p=pos.get(ce.dataset.nid); ce.querySelectorAll('.col-row').forEach(re=>rp.set(`${re.dataset.ct}.${re.dataset.cc}`,{lx:p.x,rx:p.x+CARD_W,y:p.y+re.offsetTop+re.offsetHeight/2})); });
+      COL_EDGES.forEach(ce=>{
+        const a=rp.get(`${ce.fromTable}.${ce.fromCol}`), b=rp.get(`${ce.toTable}.${ce.toCol}`); if(!a||!b)return;
+        const act=state.selCol&&((ce.fromTable===state.selCol.t&&ce.fromCol===state.selCol.c)||(ce.toTable===state.selCol.t&&ce.toCol===state.selCol.c));
+        const dx=Math.max(44,Math.abs(b.lx-a.rx)*.5);
+        wires+=`<path class="wire-path${state.selCol&&!act?' dimmed':act?' active':''}" d="M ${a.rx} ${a.y} C ${a.rx+dx} ${a.y}, ${b.lx-dx} ${b.y}, ${b.lx} ${b.y}"/>`;
+        if(act&&ce.transform!=='DIRECT'){ const mx=(a.rx+b.lx)/2, my=(a.y+b.y)/2, tw=ce.transform.length*6.6+12; labels+=`<rect class="wire-label-bg" x="${mx-tw/2}" y="${my-8.5}" width="${tw}" height="17" rx="5"/><text class="wire-label-txt" x="${mx}" y="${my+.5}">${ce.transform}</text>`; }
+      });
+    }
+    document.getElementById('wires').innerHTML=wires+labels;
+    document.getElementById('stage').style.transform=`translate(${state.panX}px,${state.panY}px) scale(${state.zoom})`;
+    document.getElementById('z-val').textContent=`${Math.round(state.zoom*100)}%`;
+
+    const tp=document.getElementById('trace-pill');
+    if(state.selCol||state.selNode){ tp.classList.remove('hidden'); document.getElementById('trace-txt').textContent=state.selCol?`${state.selCol.t}.${state.selCol.c}`:state.selNode; }
+    else tp.classList.add('hidden');
+
+    nodesEl.querySelectorAll('.node-card').forEach(c=>{ c.onclick=e=>{ if(e.target.closest('.col-row'))return; e.stopPropagation(); state.selCol=null; state.selNode=c.dataset.nid; renderLineage(); }; c.ondblclick=()=>openDetail(c.dataset.nid); });
+    nodesEl.querySelectorAll('.col-row').forEach(r=>r.onclick=e=>{ e.stopPropagation(); state.selCol={t:r.dataset.ct,c:r.dataset.cc}; state.selNode=r.dataset.ct; renderLineage(); });
+  }
+
+  function openDetail(id){
+    const n=nodeMap.get(id); if(!n)return;
+    const m=document.getElementById('detail-modal'), sh=document.getElementById('detail-sheet');
+    sh.innerHTML=`
+      <button id="d-close" style="position:absolute;right:16px;top:16px;z-index:20;width:36px;height:36px;border-radius:99px;border:0;background:rgba(10,10,14,.82);color:#fff;cursor:pointer;font-size:16px;">✕</button>
+      <div style="position:relative;height:230px;overflow:hidden;">${constellationSvg(n,true)}<div class="hero-scrim-l"></div><div class="hero-scrim-b"></div>
+        <div style="position:absolute;inset:0;z-index:10;padding:24px 30px;display:flex;flex-direction:column;justify-content:flex-end;">
+          <div style="font-family:ui-monospace,Menlo,monospace;font-size:10.5px;font-weight:700;color:var(--ink-muted);margin-bottom:6px;">${n.universe} · ${n.certification} · ${n.accessStatus}</div>
+          <h2 style="margin:0;font-size:32px;font-weight:900;">${n.displayName}</h2>
+          <div style="font-family:ui-monospace,Menlo,monospace;font-size:11.5px;color:var(--ink-dim);margin-top:3px;">${n.fullName}</div>
+          <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="df-btn cta" id="d-trace">▶ Explore Lineage</button>
+            ${n.accessStatus==='REQUEST_ACCESS'?`<button class="df-btn brand" id="d-req">Request Access</button>`:''}
+            <button class="df-btn cta2" id="d-list">${state.myList.has(n.id)?'✓ In List':'+ My List'}</button>
+          </div>
+        </div>
+      </div>
+      <div style="padding:24px 30px;display:flex;flex-direction:column;gap:20px;">
+        <p style="margin:0;font-size:14px;line-height:1.55;color:var(--ink-muted);">${n.desc}</p>
+        <div style="border:1px solid var(--border);border-radius:12px;overflow:hidden;background:var(--surface);">
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-bottom:1px solid var(--border);"><strong style="font-size:12px;">Try in Snowsight</strong><button class="df-btn" style="padding:4px 10px;font-size:11px;" id="d-copy">Copy SQL</button></div>
+          <pre class="sql-pre" style="border:0;border-radius:0;">${n.sampleSql}</pre>
+        </div>
+        <div><h3 style="margin:0 0 10px;font-size:14px;font-weight:800;">Columns (${n.columns.length})</h3>
+          ${n.columns.map((c,i)=>`<div style="display:flex;justify-content:space-between;gap:12px;padding:10px 12px;border-radius:10px;background:var(--surface);border:1px solid var(--border);margin-bottom:6px;">
+            <div><span style="font-family:ui-monospace,Menlo,monospace;font-size:11px;color:var(--ink-dim);margin-right:10px;">${String(i+1).padStart(2,'0')}</span><strong style="font-family:ui-monospace,Menlo,monospace;font-size:12.5px;">${c.name}</strong> ${c.pii==='EXPOSED'?'<span class="meta-tag brand" style="padding:0 5px;font-size:9px;">PII</span>':c.pii==='HASHED'?'<span class="meta-tag gold" style="padding:0 5px;font-size:9px;">SHA-256</span>':''}${c.desc?`<div style="font-size:11.5px;color:var(--ink-muted);margin:3px 0 0 26px;">${c.desc}</div>`:''}</div>
+            <span style="font-family:ui-monospace,Menlo,monospace;font-size:11px;color:var(--ink-dim);">${c.type}</span>
+          </div>`).join('')}
+        </div>
+      </div>`;
+    m.classList.remove('hidden');
+    document.getElementById('d-close').onclick=()=>m.classList.add('hidden');
+    document.getElementById('d-trace').onclick=()=>{ m.classList.add('hidden'); state.selNode=n.id; setView('table'); };
+    document.getElementById('d-list').onclick=()=>{ toggleList(n.id); openDetail(n.id); };
+    document.getElementById('d-copy').onclick=()=>{ navigator.clipboard?.writeText(n.sampleSql); toast('Copied Snowsight SQL'); };
+    const dr=document.getElementById('d-req'); if(dr) dr.onclick=()=>{ m.classList.add('hidden'); openReq(n.id); };
+  }
+
+  function openReq(id){
+    const n=nodeMap.get(id); if(!n)return;
+    const m=document.getElementById('req-modal'), sh=document.getElementById('req-sheet');
+    sh.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid var(--border);"><strong style="font-size:15px;">Request Marketplace Access</strong><button class="df-btn" id="r-close" style="padding:5px 9px;">✕</button></div>
+      <form id="r-form" style="padding:20px;display:flex;flex-direction:column;gap:12px;">
+        <div style="padding:10px 12px;border-radius:10px;background:var(--surface);border:1px solid var(--border);"><strong>${n.displayName}</strong><div style="font-family:ui-monospace,Menlo,monospace;font-size:11px;color:var(--ink-dim);">${n.fullName}</div></div>
+        <label style="font-size:12px;color:var(--ink-muted);">Requester Email<input id="r-email" value="maya.chen@company.internal" style="margin-top:4px;width:100%;padding:8px 11px;border-radius:8px;background:var(--surface);color:var(--ink);border:1px solid var(--border);"/></label>
+        <label style="font-size:12px;color:var(--ink-muted);">Snowflake Role<input id="r-role" value="DATA_ANALYST_ROLE" style="margin-top:4px;width:100%;padding:8px 11px;border-radius:8px;background:var(--surface);color:var(--ink);border:1px solid var(--border);font-family:ui-monospace,Menlo,monospace;"/></label>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px;"><button type="button" class="df-btn" id="r-cancel">Cancel</button><button type="submit" class="df-btn brand">Generate Grant Request</button></div>
+      </form>`;
+    m.classList.remove('hidden');
+    document.getElementById('r-close').onclick=document.getElementById('r-cancel').onclick=()=>m.classList.add('hidden');
+    document.getElementById('r-form').onsubmit=e=>{
+      e.preventDefault(); const email=document.getElementById('r-email').value, role=document.getElementById('r-role').value.toUpperCase();
+      const rid=`REQ-${Math.random().toString(36).slice(2,8).toUpperCase()}`; state.requests.unshift({id:rid,fullName:n.fullName,email,role});
+      const db=n.fullName.split('.')[0];
+      sh.innerHTML=`<div style="padding:22px;display:flex;flex-direction:column;gap:12px;"><strong style="color:var(--ok);font-size:15px;">✓ Request ${rid} Created</strong><p style="margin:0;font-size:12.5px;color:var(--ink-muted);">Steward ${n.stewardEmail} can approve with:</p><pre class="sql-pre">GRANT USAGE ON DATABASE ${db} TO ROLE ${role};\nGRANT SELECT ON TABLE ${n.fullName} TO ROLE ${role};</pre><div style="text-align:right;"><button class="df-btn cta" id="r-done">Done</button></div></div>`;
+      document.getElementById('r-done').onclick=()=>{ m.classList.add('hidden'); toast(`Access request ${rid} added to My List`); };
+    };
+  }
+
+  function toggleList(id){
+    if(state.myList.has(id)){ state.myList.delete(id); toast(`Removed ${id} from My List`); }
+    else { state.myList.add(id); toast(`Added ${id} to My List`); }
+    document.getElementById('mylist-cnt').textContent=`(${state.myList.size})`;
+    if(state.view==='landing') renderLanding(); else if(state.view==='market') renderMarket(); else if(state.view==='mylist') renderMyList();
+  }
+
+  function bindActions(root){
+    root.querySelectorAll('[data-open]').forEach(el=>el.onclick=()=>{ hideHoverCard(true); openDetail(el.dataset.open); });
+    root.querySelectorAll('[data-trace]').forEach(el=>el.onclick=e=>{ e.stopPropagation(); hideHoverCard(true); state.selNode=el.dataset.trace; state.selCol=null; setView('table'); });
+    root.querySelectorAll('[data-list]').forEach(el=>el.onclick=e=>{ e.stopPropagation(); toggleList(el.dataset.list); });
+    root.querySelectorAll('[data-req]').forEach(el=>el.onclick=e=>{ e.stopPropagation(); hideHoverCard(true); openReq(el.dataset.req); });
+    bindHoverCards(root);
+  }
+
+  function fitLineage(){
+    const isCol=state.view==='column', CARD_W=228, GAP=104, RGAP=30;
+    const cols=[NODES.filter(n=>n.tier==='Z1'),NODES.filter(n=>n.tier==='Z2'),NODES.filter(n=>n.tier==='Z3')];
+    const getH=n=>isCol?56+n.columns.length*29+10:76;
+    const maxH=Math.max(...cols.map(l=>l.reduce((a,n)=>a+getH(n),0)+(l.length-1)*RGAP));
+    const worldW=48*2+3*CARD_W+2*GAP+32;
+    const worldH=48+maxH+40+24;
+    const vp=document.getElementById('view-lineage');
+    const vw=vp.clientWidth||window.innerWidth, vh=vp.clientHeight||(window.innerHeight-60);
+    const padX=48, padTop=24, padBot=76;
+    const z=Math.min(1.0, Math.max(0.32, Math.min((vw-padX*2)/worldW, (vh-padTop-padBot)/worldH)));
+    state.zoom=z;
+    state.panX=Math.round((vw - worldW*z)/2);
+    state.panY=Math.round(padTop + Math.max(0, (vh-padTop-padBot - worldH*z)/2));
+  }
+
+  function setView(v){
+    hideHoverCard(true);
+    const prev=state.view;
+    state.view=v;
+    document.querySelectorAll('.nav-link[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===v));
+    document.getElementById('view-landing').classList.toggle('hidden',v!=='landing');
+    document.getElementById('view-market').classList.toggle('hidden',v!=='market');
+    document.getElementById('view-mylist').classList.toggle('hidden',v!=='mylist');
+    document.getElementById('view-lineage').classList.toggle('hidden',v!=='table'&&v!=='column');
+    if(v==='landing') renderLanding();
+    else if(v==='market') renderMarket();
+    else if(v==='mylist') renderMyList();
+    else { if(prev!==v){ renderLineage(); fitLineage(); } renderLineage(); }
+  }
+
+  document.querySelectorAll('.nav-link[data-view]').forEach(b=>b.onclick=()=>setView(b.dataset.view));
+  document.getElementById('brand-btn').onclick=()=>{ state.query=''; state.domain='all'; state.filter='all'; setView('landing'); };
+  document.getElementById('theme-btn').onclick=()=>{
+    state.theme=state.theme==='dark'?'light':'dark';
+    document.getElementById('app').setAttribute('data-theme',state.theme);
+    document.getElementById('theme-btn').textContent=state.theme==='dark'?'Light':'Dark';
+  };
+  document.getElementById('detail-modal').onclick=e=>{ if(e.target.id==='detail-modal') e.target.classList.add('hidden'); };
+  document.getElementById('req-modal').onclick=e=>{ if(e.target.id==='req-modal') e.target.classList.add('hidden'); };
+  document.getElementById('trace-clr').onclick=()=>{ state.selNode=null; state.selCol=null; renderLineage(); };
+  document.getElementById('trace-open').onclick=()=>{ if(state.selNode) openDetail(state.selNode); };
+  document.getElementById('z-in').onclick=()=>{ state.zoom=Math.min(2,state.zoom*1.16); renderLineage(); };
+  document.getElementById('z-out').onclick=()=>{ state.zoom=Math.max(.32,state.zoom*.85); renderLineage(); };
+  document.getElementById('z-fit').onclick=()=>{ fitLineage(); renderLineage(); };
+
+  const vp=document.getElementById('view-lineage'); let dg=false,dx=0,dy=0,px=0,py=0;
+  vp.onpointerdown=e=>{ if(e.target.closest('.node-card,button'))return; dg=true; dx=e.clientX; dy=e.clientY; px=state.panX; py=state.panY; };
+  vp.onpointermove=e=>{ if(!dg)return; state.panX=px+(e.clientX-dx); state.panY=py+(e.clientY-dy); document.getElementById('stage').style.transform=`translate(${state.panX}px,${state.panY}px) scale(${state.zoom})`; };
+  vp.onpointerup=()=>{ dg=false; };
+
+  renderLanding();
+})();
+</script>
+</body>
+</html>

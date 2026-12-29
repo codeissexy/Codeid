@@ -1,0 +1,1737 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dataflix — Every Dataset Tells a Story</title>
+  <meta name="description" content="Netflix-inspired data discovery & lineage platform turning SQL metadata, column relationships, and OpenLineage events into organic visual stories." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%230a0a0d'/%3E%3Cpath d='M7 5h5.2c3.5 0 5.8 2.4 5.8 7s-2.3 7-5.8 7H7V5zm3.3 2.8v8.4h1.9c1.8 0 2.7-1.4 2.7-4.2s-.9-4.2-2.7-4.2h-1.9z' fill='%23e50914'/%3E%3C/svg%3E" />
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    /* Locked Netflix Cinema Obsidian (dark default) & Clean Studio White (light) */
+    #app[data-theme="dark"] {
+      --bg: #0a0a0d;
+      --bg-elev: #121217;
+      --surface: #15151c;
+      --surface-hover: #1e1e28;
+      --nav-bg: rgba(10, 10, 13, 0.78);
+      --nav-solid: rgba(12, 12, 16, 0.94);
+      --border: rgba(255, 255, 255, 0.09);
+      --border-strong: rgba(255, 255, 255, 0.22);
+      --ink: #f5f5f7;
+      --ink-muted: #a8a8b3;
+      --ink-dim: #71717c;
+      --brand: #e50914;
+      --brand-soft: rgba(229, 9, 20, 0.16);
+      --cta-bg: #f5f5f7;
+      --cta-ink: #0a0a0d;
+      --cta2-bg: rgba(255, 255, 255, 0.14);
+      --cta2-ink: #f5f5f7;
+      --ok: #34d399;
+      --warn: #fbbf24;
+      --err: #fb7185;
+      --sky: #38bdf8;
+      --purple: #c084fc;
+      --dots: rgba(255, 255, 255, 0.055);
+      --band-bg: rgba(255, 255, 255, 0.024);
+      --band-border: rgba(255, 255, 255, 0.065);
+      --wire: rgba(168, 168, 179, 0.34);
+      --wire-dim: rgba(168, 168, 179, 0.08);
+      --code-bg: #07070a;
+      --scrim-l: linear-gradient(90deg, rgba(10,10,13,0.97) 0%, rgba(10,10,13,0.88) 40%, rgba(10,10,13,0.28) 74%, rgba(10,10,13,0.06) 100%);
+      --scrim-b: linear-gradient(0deg, #0a0a0d 0%, rgba(10,10,13,0.85) 20%, rgba(10,10,13,0) 64%);
+      --card-shadow: 0 8px 26px rgba(0, 0, 0, 0.45);
+      --card-shadow-hov: 0 22px 48px rgba(0, 0, 0, 0.68);
+      --rank-stroke: rgba(255, 255, 255, 0.36);
+      --rank-fill: #0a0a0d;
+      --scroll-thumb: rgba(255, 255, 255, 0.16);
+    }
+
+    #app[data-theme="light"] {
+      --bg: #f5f5f7;
+      --bg-elev: #ffffff;
+      --surface: #ffffff;
+      --surface-hover: #f1f1f4;
+      --nav-bg: rgba(245, 245, 247, 0.84);
+      --nav-solid: rgba(255, 255, 255, 0.96);
+      --border: rgba(15, 15, 20, 0.09);
+      --border-strong: rgba(15, 15, 20, 0.22);
+      --ink: #111114;
+      --ink-muted: #52525b;
+      --ink-dim: #71717a;
+      --brand: #e50914;
+      --brand-soft: rgba(229, 9, 20, 0.10);
+      --cta-bg: #111114;
+      --cta-ink: #ffffff;
+      --cta2-bg: rgba(15, 15, 20, 0.08);
+      --cta2-ink: #111114;
+      --ok: #059669;
+      --warn: #d97706;
+      --err: #e11d48;
+      --sky: #0284c7;
+      --purple: #7e22ce;
+      --dots: rgba(15, 15, 20, 0.06);
+      --band-bg: rgba(15, 15, 20, 0.028);
+      --band-border: rgba(15, 15, 20, 0.07);
+      --wire: rgba(82, 82, 91, 0.36);
+      --wire-dim: rgba(82, 82, 91, 0.10);
+      --code-bg: #f3f4f6;
+      --scrim-l: linear-gradient(90deg, rgba(245,245,247,0.97) 0%, rgba(245,245,247,0.90) 42%, rgba(245,245,247,0.28) 76%, rgba(245,245,247,0.06) 100%);
+      --scrim-b: linear-gradient(0deg, #f5f5f7 0%, rgba(245,245,247,0.84) 22%, rgba(245,245,247,0) 64%);
+      --card-shadow: 0 2px 10px rgba(15, 15, 20, 0.06), 0 8px 24px rgba(15, 15, 20, 0.05);
+      --card-shadow-hov: 0 18px 36px rgba(15, 15, 20, 0.14);
+      --rank-stroke: rgba(15, 15, 20, 0.28);
+      --rank-fill: #f5f5f7;
+      --scroll-thumb: rgba(15, 15, 20, 0.18);
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+    }
+
+    #app {
+      position: fixed; inset: 0; display: flex; flex-direction: column;
+      background: var(--bg); color: var(--ink); overflow: hidden;
+      transition: background 0.22s ease, color 0.18s ease;
+    }
+
+    /* Top Nav */
+    .topnav {
+      position: fixed; top: 0; left: 0; right: 0; height: 60px; z-index: 40;
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+      padding: 0 28px;
+      background: var(--nav-bg);
+      backdrop-filter: blur(18px) saturate(140%);
+      -webkit-backdrop-filter: blur(18px) saturate(140%);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand-word {
+      font-weight: 900; font-size: 18px; letter-spacing: 0.08em;
+      color: var(--brand); text-transform: uppercase; user-select: none;
+    }
+    .nav-link {
+      padding: 6px 2px; font-size: 13px; font-weight: 500;
+      color: var(--ink-muted); background: transparent; border: 0;
+      cursor: pointer; white-space: nowrap; position: relative; transition: color 0.15s ease;
+    }
+    .nav-link:hover { color: var(--ink); }
+    .nav-link.active { color: var(--ink); font-weight: 700; }
+    .nav-link.active::after {
+      content: ''; position: absolute; left: 0; right: 0; bottom: -2px;
+      height: 2px; border-radius: 99px; background: var(--brand);
+    }
+
+    .df-btn {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 7px 13px; font-size: 12.5px; font-weight: 600;
+      border-radius: 8px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--ink);
+      cursor: pointer; white-space: nowrap; transition: all 0.15s ease;
+    }
+    .df-btn:hover { background: var(--surface-hover); border-color: var(--border-strong); }
+    .df-btn.cta { background: var(--cta-bg); color: var(--cta-ink); border-color: transparent; padding: 10px 20px; font-size: 13.5px; font-weight: 700; }
+    .df-btn.cta:hover { opacity: 0.9; }
+    .df-btn.cta2 { background: var(--cta2-bg); color: var(--cta2-ink); border-color: transparent; padding: 10px 18px; font-size: 13.5px; font-weight: 600; backdrop-filter: blur(8px); }
+    .df-btn.cta2:hover { background: var(--border-strong); }
+    .df-btn.brand { background: var(--brand); color: #fff; border-color: transparent; }
+    .df-btn.brand:hover { filter: brightness(1.08); }
+
+    /* Home */
+    #view-home { position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; padding-bottom: 72px; }
+    #view-home::-webkit-scrollbar, .studio-scroll::-webkit-scrollbar { width: 7px; height: 7px; }
+    #view-home::-webkit-scrollbar-track, .studio-scroll::-webkit-scrollbar-track { background: transparent; }
+    #view-home::-webkit-scrollbar-thumb, .studio-scroll::-webkit-scrollbar-thumb { background: var(--scroll-thumb); border-radius: 999px; }
+
+    /* Hero Billboard */
+    .hero {
+      position: relative; width: 100%; min-height: 440px;
+      padding: 96px 40px 42px;
+      display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden;
+    }
+    .hero-art { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+    .hero-scrim-l { position: absolute; inset: 0; background: var(--scrim-l); pointer-events: none; }
+    .hero-scrim-b { position: absolute; inset: 0; background: var(--scrim-b); pointer-events: none; }
+    .hero-content { position: relative; z-index: 2; max-width: 650px; }
+
+    /* Metadata Micro-Tags */
+    .meta-tag {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 2.5px 8px; border-radius: 5px;
+      font-size: 10.5px; font-weight: 600;
+      background: var(--surface-hover); color: var(--ink-muted);
+      border: 1px solid var(--border); white-space: nowrap;
+    }
+    .meta-tag.brand { background: rgba(229,9,20,0.18); color: #ff6b72; border-color: rgba(229,9,20,0.38); }
+    .meta-tag.gold  { background: rgba(251,191,36,0.16); color: var(--warn); border-color: rgba(251,191,36,0.36); }
+    .meta-tag.ok    { background: rgba(52,211,153,0.14); color: var(--ok); border-color: rgba(52,211,153,0.3); }
+    .meta-tag.sky   { background: rgba(56,189,248,0.14); color: var(--sky); border-color: rgba(56,189,248,0.32); }
+
+    /* Horizontal Shelves */
+    .shelf { margin-top: 30px; position: relative; }
+    .shelf-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 0 40px 8px; }
+    .shelf-title { font-size: 17px; font-weight: 700; letter-spacing: -0.015em; margin: 0; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .shelf-rail { display: flex; gap: 14px; overflow-x: auto; scroll-behavior: smooth; padding: 12px 40px 26px; scrollbar-width: none; }
+    .shelf-rail::-webkit-scrollbar { display: none; }
+
+    /* Rich Metadata Poster Card */
+    .title-card {
+      position: relative; flex: 0 0 286px; height: 176px;
+      border-radius: 12px; overflow: hidden;
+      background: #101015; border: 1px solid var(--border);
+      box-shadow: var(--card-shadow);
+      cursor: pointer; user-select: none;
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.24s ease, border-color 0.2s ease;
+    }
+    .title-card:hover {
+      transform: translateY(-6px) scale(1.03);
+      box-shadow: var(--card-shadow-hov);
+      border-color: var(--border-strong);
+      z-index: 12;
+    }
+    .title-card-art { position: absolute; inset: 0; pointer-events: none; }
+    .title-card-scrim {
+      position: absolute; inset: 0;
+      background: linear-gradient(0deg, rgba(7,7,11,0.95) 0%, rgba(7,7,11,0.68) 46%, rgba(7,7,11,0.16) 100%);
+    }
+    .title-card-body {
+      position: relative; z-index: 2; height: 100%; padding: 12px 14px 13px;
+      display: flex; flex-direction: column; justify-content: space-between; color: #f5f5f7;
+    }
+    .card-cast-row {
+      display: flex; flex-wrap: nowrap; gap: 4px; overflow: hidden;
+      margin-top: 5px;
+    }
+    .card-cast-chip {
+      font-family: ui-monospace, Menlo, monospace; font-size: 9.5px;
+      padding: 1.5px 6px; border-radius: 4px;
+      background: rgba(255,255,255,0.10); color: rgba(255,255,255,0.86);
+      border: 1px solid rgba(255,255,255,0.14); white-space: nowrap;
+    }
+    .card-cast-chip.pii { background: rgba(229,9,20,0.32); border-color: rgba(229,9,20,0.55); color: #fecdd3; }
+    .card-cast-chip.hash { background: rgba(251,191,36,0.22); border-color: rgba(251,191,36,0.45); color: #fef08a; }
+
+    /* Bridge badge explaining WHY this card is connected */
+    .bridge-pill {
+      position: absolute; top: 10px; right: 10px; z-index: 4;
+      font-family: ui-monospace, Menlo, monospace; font-size: 9px; font-weight: 700;
+      padding: 2px 7px; border-radius: 99px;
+      background: rgba(10,10,14,0.80); color: #f5f5f7;
+      border: 1px solid rgba(255,255,255,0.22); backdrop-filter: blur(8px);
+    }
+
+    /* 7-day Run Chronicle micro ticks */
+    .cadence { display: inline-flex; align-items: center; gap: 2.5px; }
+    .cadence i { display: block; width: 4px; height: 9px; border-radius: 1.5px; }
+
+    /* Bottom SLA Progress Bar */
+    .title-card-progress { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(255,255,255,0.16); z-index: 3; }
+    .title-card-progress > i { display: block; height: 100%; }
+
+    .card-hover-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      opacity: 0; max-height: 0; overflow: hidden;
+      transition: all 0.2s ease;
+    }
+    .title-card:hover .card-hover-bar { opacity: 1; max-height: 28px; margin-top: 6px; }
+    .mini-btn {
+      height: 22px; padding: 0 8px; border-radius: 99px;
+      display: inline-flex; align-items: center; gap: 4px;
+      font-size: 10px; font-weight: 700; border: 1px solid rgba(255,255,255,0.3);
+      background: rgba(12,12,18,0.75); color: #fff; cursor: pointer;
+    }
+    .mini-btn:hover { background: #fff; color: #0a0a0d; border-color: #fff; }
+
+    /* Netflix Top N Ranked Numerals */
+    .top-item { flex: 0 0 auto; display: flex; align-items: flex-end; }
+    .top-num {
+      font-size: 138px; font-weight: 900; line-height: 0.76; letter-spacing: -0.09em;
+      margin-right: -20px; z-index: 1; color: var(--rank-fill);
+      -webkit-text-stroke: 3px var(--rank-stroke); user-select: none; pointer-events: none;
+    }
+    .top-item .title-card { z-index: 2; flex: 0 0 248px; height: 162px; }
+
+    /* Genre / Facet Filter Pills */
+    .genre-pill {
+      padding: 6px 14px; font-size: 12.5px; font-weight: 600; border-radius: 999px;
+      border: 1px solid var(--border); background: var(--surface); color: var(--ink-muted);
+      cursor: pointer; white-space: nowrap; transition: all 0.14s ease;
+    }
+    .genre-pill:hover { color: var(--ink); border-color: var(--border-strong); }
+    .genre-pill.active { background: var(--cta-bg); color: var(--cta-ink); border-color: transparent; }
+
+    /* Dedicated Lineage View (Calm Left-to-Right 2D Pan/Zoom) */
+    #view-lineage {
+      position: absolute; inset: 60px 0 0 0; overflow: hidden;
+      cursor: grab; touch-action: none;
+      background-image: radial-gradient(var(--dots) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+    #view-lineage:active { cursor: grabbing; }
+    #stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+    #wires-svg { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+    .rank-band { position: absolute; border-radius: 14px; background: var(--band-bg); border: 1px dashed var(--band-border); pointer-events: none; }
+    .rank-label { position: absolute; top: -26px; left: 4px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-dim); font-family: ui-monospace, Menlo, monospace; }
+
+    .node-card {
+      position: absolute; background: var(--surface);
+      border: 1px solid var(--border); border-radius: 12px;
+      box-shadow: var(--card-shadow); cursor: pointer; user-select: none;
+      transition: opacity 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    }
+    .node-card:hover { border-color: var(--border-strong); }
+    .node-card.selected, .node-card.in-trace { border-color: var(--brand); box-shadow: 0 0 0 1.5px var(--brand), var(--card-shadow-hov); }
+    .node-card.dimmed { opacity: 0.2; }
+    .node-head { padding: 11px 12px 10px; display: flex; flex-direction: column; gap: 4px; }
+    .node-card.expanded .node-head { border-bottom: 1px solid var(--border); }
+
+    .col-row {
+      position: relative; height: 29px; padding: 0 12px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      font-family: ui-monospace, Menlo, monospace; font-size: 11.5px;
+      cursor: pointer; transition: background 0.12s ease, opacity 0.16s ease;
+    }
+    .col-row:hover { background: var(--surface-hover); }
+    .col-row.active { background: var(--brand-soft); color: var(--brand); font-weight: 700; }
+    .col-row.traced { background: var(--brand-soft); }
+    .col-row.dimmed { opacity: 0.26; }
+    .col-port { position: absolute; top: 50%; width: 7px; height: 7px; border-radius: 999px; transform: translateY(-50%); background: var(--surface); border: 1.5px solid var(--border-strong); }
+    .col-port.left { left: -4px; }
+    .col-port.right { right: -4px; }
+    .col-row.active .col-port, .col-row.traced .col-port { border-color: var(--brand); background: var(--brand); }
+
+    .wire-path { fill: none; stroke: var(--wire); stroke-width: 1.6; }
+    .wire-path.dimmed { stroke: var(--wire-dim); stroke-width: 1.2; }
+    .wire-path.active { stroke: var(--brand); stroke-width: 2.6; }
+    .wire-path.warn { stroke: var(--warn); stroke-width: 2.2; }
+    .wire-label-bg { fill: var(--surface); stroke: var(--brand); stroke-width: 1.1; }
+    .wire-label-text { font-family: ui-monospace, Menlo, monospace; font-size: 9.5px; font-weight: 700; fill: var(--brand); text-anchor: middle; dominant-baseline: middle; }
+
+    .glass-pill { background: var(--nav-solid); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid var(--border); box-shadow: var(--card-shadow); }
+
+    /* SQL Highlight */
+    .sql-kw { color: #38bdf8; font-weight: 600; }
+    .sql-fn { color: #c084fc; }
+    .sql-str { color: #34d399; }
+    .sql-com { color: #71717c; font-style: italic; }
+    #app[data-theme="light"] .sql-kw { color: #0369a1; }
+    #app[data-theme="light"] .sql-fn { color: #7e22ce; }
+    #app[data-theme="light"] .sql-str { color: #047857; }
+
+    /* Detail modal subtle animation */
+    @keyframes modalIn { from { opacity: 0; transform: translateY(14px) scale(0.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+    .modal-in { animation: modalIn 0.22s cubic-bezier(0.22, 1, 0.36, 1); }
+
+    @keyframes subtlePulse { 0%, 100% { opacity: 0.72; } 50% { opacity: 1; } }
+    .pulse-ring { animation: subtlePulse 2.8s ease-in-out infinite; }
+
+    @media (max-width: 768px) {
+      .topnav { padding: 0 14px; gap: 8px; }
+      .hero { padding: 80px 18px 28px; min-height: 390px; }
+      .shelf-head { padding: 0 18px 8px; }
+      .shelf-rail { padding: 8px 18px 20px; }
+      .title-card { flex: 0 0 250px; height: 162px; }
+      .top-num { font-size: 104px; margin-right: -14px; }
+      .hide-sm { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+<div id="app" data-theme="dark">
+  <!-- Minimal Netflix Cinema Top Navigation -->
+  <header class="topnav">
+    <div class="flex items-center gap-6 min-w-0">
+      <button id="brand-home" class="flex items-center gap-2 bg-transparent border-0 cursor-pointer p-0 shrink-0" aria-label="Dataflix Home">
+        <span class="flex h-7 w-7 items-center justify-center rounded-md" style="background: var(--brand);">
+          <span class="text-white font-black text-sm leading-none">D</span>
+        </span>
+        <span class="brand-word hide-sm">Dataflix</span>
+      </button>
+      <nav class="flex items-center gap-4 sm:gap-5 overflow-x-auto" style="scrollbar-width:none;">
+        <button class="nav-link active" data-view="home">Home</button>
+        <button class="nav-link" data-view="table">Data Lineage</button>
+        <button class="nav-link" data-view="column">Column Lineage</button>
+        <button class="nav-link" data-view="mylist">My List <span id="mylist-count" class="ml-0.5 font-mono text-[11px]" style="color:var(--ink-dim);"></span></button>
+      </nav>
+    </div>
+
+    <div class="flex items-center gap-2 shrink-0">
+      <button id="btn-workbench" class="df-btn !py-1.5" title="SQL Parser & OpenLineage Studio (⌘E)">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+        <span class="hide-sm">SQL / Stream</span>
+      </button>
+      <button id="btn-search" class="df-btn !py-1.5" title="Search datasets, columns, universes & tags (⌘K)">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <span class="hide-sm font-mono text-[11px]" style="color:var(--ink-dim);">⌘K</span>
+      </button>
+      <button id="btn-theme" class="df-btn !px-2 !py-1.5" title="Toggle Dark / Light theme" aria-label="Toggle theme">
+        <svg id="icon-sun" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+        <svg id="icon-moon" class="hidden" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- ================= HOME & MY LIST VIEW ================= -->
+  <section id="view-home">
+    <div id="hero-box" class="hero"></div>
+
+    <!-- Metadata Universe & Facet Filter Strip -->
+    <div class="flex items-center justify-between gap-4 px-5 sm:px-10 mt-2 mb-1 flex-wrap">
+      <div id="filter-bar" class="flex items-center gap-2 overflow-x-auto pb-1" style="scrollbar-width:none;">
+        <button class="genre-pill active" data-genre="all">All Universes</button>
+        <button class="genre-pill" data-genre="alert">Needs Attention</button>
+        <button class="genre-pill" data-genre="pii">PII Vaults</button>
+        <button class="genre-pill" data-genre="join:user_id">Joined on user_id</button>
+        <button class="genre-pill" data-genre="join:title_id">Joined on title_id</button>
+        <button class="genre-pill" data-genre="Z1">Sources</button>
+        <button class="genre-pill" data-genre="Z2">Silver Studio</button>
+        <button class="genre-pill" data-genre="Z3">Gold &amp; ML</button>
+      </div>
+      <span id="catalog-stats" class="text-xs font-mono hide-sm" style="color:var(--ink-dim);"></span>
+    </div>
+
+    <div id="shelves-box"></div>
+  </section>
+
+  <!-- ================= DEDICATED DATA & COLUMN LINEAGE VIEW ================= -->
+  <section id="view-lineage" class="hidden" aria-label="Interactive Data and Column Lineage">
+    <div id="stage">
+      <div id="bands-layer"></div>
+      <svg id="wires-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div id="nodes-layer"></div>
+    </div>
+
+    <div id="trace-chip" class="glass-pill fixed left-1/2 bottom-4 z-20 hidden -translate-x-1/2 items-center gap-2.5 rounded-full px-4 py-1.5 text-xs">
+      <span class="h-2 w-2 rounded-full" style="background:var(--brand);"></span>
+      <span id="trace-chip-text" class="font-mono font-semibold"></span>
+      <button id="trace-chip-info" class="underline bg-transparent border-0 cursor-pointer text-[11px] font-semibold" style="color:var(--ink-muted);">Story Sheet</button>
+      <button id="trace-chip-clear" class="underline bg-transparent border-0 cursor-pointer text-[11px] font-semibold" style="color:var(--brand);">Clear</button>
+    </div>
+
+    <div class="glass-pill fixed bottom-4 left-4 z-20 flex items-center gap-1 rounded-xl p-1 text-xs">
+      <button id="zoom-out" class="df-btn !border-0 !bg-transparent !px-2 !py-1">−</button>
+      <span id="zoom-readout" class="w-11 text-center font-mono text-[11px]" style="color:var(--ink-muted);">100%</span>
+      <button id="zoom-in" class="df-btn !border-0 !bg-transparent !px-2 !py-1">+</button>
+      <div class="h-4 w-px mx-0.5" style="background:var(--border);"></div>
+      <button id="zoom-fit" class="df-btn !border-0 !bg-transparent !px-2 !py-1">Fit</button>
+    </div>
+
+    <div class="fixed bottom-4 right-4 z-20 flex items-center gap-2">
+      <div id="col-filter-box" class="glass-pill hidden items-center gap-1 rounded-xl p-1 text-xs">
+        <button class="df-btn !border-0 !py-1 !px-2.5 !text-[11px]" data-cfilter="all">All</button>
+        <button class="df-btn !border-0 !py-1 !px-2.5 !text-[11px]" data-cfilter="linked">Linked</button>
+        <button class="df-btn !border-0 !py-1 !px-2.5 !text-[11px]" data-cfilter="risk">PII / Drift</button>
+      </div>
+      <select id="overlay-select" class="glass-pill rounded-xl px-3 py-1.5 text-xs font-medium outline-none cursor-pointer" style="color:var(--ink);">
+        <option value="clean">Overlay: Clean</option>
+        <option value="sla">Overlay: SLA Health</option>
+        <option value="pii">Overlay: PII &amp; Risk</option>
+        <option value="cost">Overlay: Cost $/d</option>
+      </select>
+    </div>
+  </section>
+
+  <!-- ================= METADATA STORY DETAIL SHEET ================= -->
+  <div id="detail-modal" class="fixed inset-0 z-50 hidden items-start justify-center overflow-y-auto p-2 sm:p-6 pt-10 sm:pt-14" style="background:rgba(0,0,0,0.76); backdrop-filter:blur(8px);">
+    <div id="detail-card" class="modal-in relative w-[920px] max-w-full rounded-2xl overflow-hidden mb-10" style="background:var(--bg-elev); border:1px solid var(--border-strong); box-shadow:0 34px 86px rgba(0,0,0,0.7);">
+      <button id="detail-close" class="fixed sm:absolute right-4 top-4 z-20 flex h-9 w-9 items-center justify-center rounded-full cursor-pointer border-0" style="background:rgba(10,10,14,0.82); color:#fff;" title="Close (Esc)">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+      <div id="detail-content"></div>
+    </div>
+  </div>
+
+  <!-- ================= SQL & OPENLINEAGE STUDIO ================= -->
+  <div id="wb-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-2 sm:p-4" style="background:rgba(0,0,0,0.70); backdrop-filter:blur(6px);">
+    <div class="modal-in flex w-[940px] max-w-full h-[640px] max-h-[calc(100vh-28px)] flex-col overflow-hidden rounded-2xl" style="background:var(--bg-elev); border:1px solid var(--border-strong); box-shadow:0 28px 70px rgba(0,0,0,0.65);">
+      <div class="flex items-center justify-between gap-3 px-5 py-3.5" style="border-bottom:1px solid var(--border);">
+        <div>
+          <h2 class="text-sm font-bold m-0">SQL Parser &amp; OpenLineage Studio</h2>
+          <p class="text-[11px] m-0" style="color:var(--ink-dim);">Every constellation, cast column, shared join key, story synopsis, and lineage wire updates live</p>
+        </div>
+        <button id="wb-close" class="df-btn !p-1.5"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-2 px-5 py-2.5" style="border-bottom:1px solid var(--border);">
+        <div class="flex items-center gap-1.5">
+          <button class="genre-pill active !py-1 !px-3" data-wtab="sql">SQL Parser</button>
+          <button class="genre-pill !py-1 !px-3" data-wtab="ol">OpenLineage Events</button>
+          <button class="genre-pill !py-1 !px-3" data-wtab="live">Live SSE / HTTP</button>
+        </div>
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <span class="text-[11px] hide-sm" style="color:var(--ink-dim);">Scenarios:</span>
+          <button id="scen-healthy" class="df-btn !py-1 !px-2 !text-[11px]">Healthy</button>
+          <button id="scen-drift" class="df-btn !py-1 !px-2 !text-[11px]">T-4d Drift</button>
+          <button id="scen-sla" class="df-btn !py-1 !px-2 !text-[11px]">T-3d SLA Fail</button>
+          <button id="scen-pii" class="df-btn !py-1 !px-2 !text-[11px]">PII Trace</button>
+        </div>
+      </div>
+      <div class="flex-1 overflow-hidden">
+        <div id="wtab-sql" class="grid h-full grid-cols-1 md:grid-cols-12 overflow-hidden">
+          <div class="md:col-span-7 flex flex-col h-full p-4 gap-2.5 overflow-hidden" style="border-right:1px solid var(--border);">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <select id="sql-preset" class="df-btn !py-1 !text-[11px] font-mono">
+                  <option value="dataflix">Dataflix Full Catalog (11 assets)</option>
+                  <option value="drift">Patch: watch_ms → duration_sec</option>
+                  <option value="fraud">Add: Fraud Detection ML</option>
+                  <option value="custom">Custom Multi-CTE View</option>
+                </select>
+                <label class="df-btn !py-1 !text-[11px] cursor-pointer">Load .sql<input id="sql-file" type="file" accept=".sql,.txt" class="hidden" /></label>
+                <button id="btn-export-sql" class="df-btn !py-1 !text-[11px]">Export</button>
+              </div>
+              <label class="flex items-center gap-1.5 text-[11px] cursor-pointer" style="color:var(--ink-muted);"><input id="sql-merge" type="checkbox" /> Append</label>
+            </div>
+            <textarea id="sql-editor" spellcheck="false" class="studio-scroll flex-1 w-full resize-none rounded-xl p-3 font-mono text-[12px] leading-relaxed outline-none" style="background:var(--code-bg); color:var(--ink); border:1px solid var(--border);"></textarea>
+            <div class="flex items-center justify-between gap-2">
+              <span id="sql-summary" class="font-mono text-[11px]" style="color:var(--ink-dim);">Ready</span>
+              <button id="btn-sql-apply" class="df-btn brand">Parse &amp; Rebuild Metadata</button>
+            </div>
+          </div>
+          <div class="md:col-span-5 flex flex-col h-full p-4 gap-2 overflow-hidden">
+            <div class="flex items-center justify-between"><span class="text-xs font-bold">Parsed Metadata Graph</span><span id="sql-diag-badge" class="font-mono text-[10.5px]" style="color:var(--ok);">0 err</span></div>
+            <div id="sql-diag-list" class="studio-scroll flex-1 overflow-y-auto space-y-1.5 text-[11px]"></div>
+          </div>
+        </div>
+        <div id="wtab-ol" class="hidden grid h-full grid-cols-1 md:grid-cols-12 overflow-hidden">
+          <div class="md:col-span-7 flex flex-col h-full p-4 gap-2.5 overflow-hidden" style="border-right:1px solid var(--border);">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button id="ol-sample-ok" class="df-btn !py-1 !text-[11px]">COMPLETE</button>
+              <button id="ol-sample-fail" class="df-btn !py-1 !text-[11px]">FAIL</button>
+              <button id="ol-sample-drift" class="df-btn !py-1 !text-[11px]">Schema Drift</button>
+              <button id="btn-export-ol" class="df-btn !py-1 !text-[11px] ml-auto">Export NDJSON</button>
+            </div>
+            <textarea id="ol-editor" spellcheck="false" class="studio-scroll flex-1 w-full resize-none rounded-xl p-3 font-mono text-[11.5px] leading-relaxed outline-none" style="background:var(--code-bg); color:var(--ink); border:1px solid var(--border);"></textarea>
+            <div class="flex items-center justify-between">
+              <span id="ol-summary" class="font-mono text-[11px]" style="color:var(--ink-dim);">OpenLineage 1.0+ JSON / JSONL</span>
+              <button id="btn-ol-ingest" class="df-btn brand">Ingest RunEvents</button>
+            </div>
+          </div>
+          <div class="md:col-span-5 flex flex-col h-full p-4 gap-2 overflow-hidden">
+            <div class="flex items-center justify-between"><span class="text-xs font-bold">Event Chronicle</span><span id="ol-count" class="font-mono text-[10.5px]" style="color:var(--ink-dim);">0 events</span></div>
+            <div id="ol-log" class="studio-scroll flex-1 overflow-y-auto space-y-1.5"></div>
+          </div>
+        </div>
+        <div id="wtab-live" class="hidden h-full p-5 overflow-y-auto">
+          <div class="rounded-xl p-4 space-y-3" style="background:var(--code-bg); border:1px solid var(--border);">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              <div><h3 class="text-sm font-bold m-0">Connect Live OpenLineage Endpoint</h3><p class="text-xs m-0 mt-0.5" style="color:var(--ink-muted);">Fetch JSON/NDJSON or stream SSE from Marquez, DataHub, or Airflow.</p></div>
+              <span id="conn-badge" class="font-mono text-[11px]" style="color:var(--ink-muted);">Disconnected</span>
+            </div>
+            <div class="flex flex-col sm:flex-row gap-2">
+              <input id="conn-url" type="url" class="flex-1 rounded-lg px-3 py-2 font-mono text-xs outline-none" style="background:var(--surface); color:var(--ink); border:1px solid var(--border);" placeholder="http://localhost:5000/api/v1/lineage/events" />
+              <select id="conn-mode" class="df-btn"><option value="fetch">Fetch JSON/NDJSON</option><option value="sse">SSE Stream</option></select>
+              <button id="btn-conn-go" class="df-btn brand">Connect</button>
+              <button id="btn-conn-stop" class="df-btn hidden">Disconnect</button>
+            </div>
+            <div id="conn-log" class="font-mono text-[11px] rounded-lg p-2.5" style="background:var(--surface); color:var(--ink-muted); border:1px solid var(--border);">Idle. Remote endpoints must enable CORS.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ⌘K Metadata Search -->
+  <div id="search-modal" class="fixed inset-0 z-50 hidden items-start justify-center pt-[10vh] px-3" style="background:rgba(0,0,0,0.72); backdrop-filter:blur(8px);">
+    <div class="modal-in w-[660px] max-w-full rounded-2xl overflow-hidden" style="background:var(--bg-elev); border:1px solid var(--border-strong); box-shadow:0 28px 70px rgba(0,0,0,0.65);">
+      <div class="flex items-center gap-3 px-4 py-3.5" style="border-bottom:1px solid var(--border);">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--brand);"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input id="search-input" type="text" autocomplete="off" class="w-full bg-transparent text-sm outline-none border-0" style="color:var(--ink);" placeholder="Search tables, columns, universes, tags, join keys, or 'pii'..." />
+        <kbd class="rounded px-1.5 py-0.5 font-mono text-[10px]" style="background:var(--surface-hover); color:var(--ink-dim); border:1px solid var(--border);">ESC</kbd>
+      </div>
+      <div id="search-results" class="studio-scroll max-h-[420px] overflow-y-auto p-3 space-y-1"></div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="glass-pill pointer-events-none fixed left-1/2 bottom-6 z-50 hidden -translate-x-1/2 items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold">
+    <span id="toast-dot" class="h-2 w-2 rounded-full" style="background:var(--ok);"></span>
+    <span id="toast-msg"></span>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* =========================================================================
+     1. DATAFLIX SQL CATALOG SOURCE (parsed live into every constellation & story)
+     ========================================================================= */
+  const DATAFLIX_SQL = `-- @tier: Z1
+-- @engine: PG
+-- @owner: core-platform
+-- @universe: Member Identity
+-- @grain: One row / Member
+-- @sla: 5m
+-- @cost: 18.40
+-- @desc: Core member identity directory powering personalization, billing, and privacy-safe hashing.
+CREATE TABLE raw.users (
+  user_id BIGINT PRIMARY KEY,
+  email VARCHAR(255),
+  plan_tier VARCHAR(32),
+  region VARCHAR(16),
+  created_at TIMESTAMP
+);
+
+-- @tier: Z1
+-- @engine: PG
+-- @owner: core-platform
+-- @universe: Revenue & Retention
+-- @grain: One row / Subscription
+-- @sla: 5m
+-- @cost: 22.10
+-- @cardinality: users=1:N
+-- @desc: Active recurring plans, renewals, and monthly recurring revenue ledger synced from Postgres.
+CREATE TABLE raw.subscriptions (
+  sub_id BIGINT PRIMARY KEY,
+  user_id BIGINT REFERENCES raw.users(user_id),
+  mrr_usd DECIMAL(10,2),
+  status VARCHAR(24),
+  renewed_at TIMESTAMP
+);
+
+-- @tier: Z1
+-- @engine: PG
+-- @owner: core-platform
+-- @universe: Catalog & Taste
+-- @grain: One row / Title
+-- @sla: 30m
+-- @cost: 9.80
+-- @desc: Complete video catalog metadata—genres, release years, and runtimes across movies and series.
+CREATE TABLE raw.titles (
+  title_id BIGINT PRIMARY KEY,
+  genre VARCHAR(64),
+  release_year INT,
+  runtime_min INT
+);
+
+-- @tier: Z1
+-- @engine: KAFKA
+-- @owner: core-platform
+-- @universe: Playback Telemetry
+-- @grain: Heartbeat event
+-- @sla: 2m
+-- @cost: 76.50
+-- @cardinality: users=1:N,titles=1:N
+-- @desc: High-velocity playback stream capturing every play, pause, seek, and completion heartbeat.
+CREATE TABLE raw.watch_events (
+  event_id UUID PRIMARY KEY,
+  user_id BIGINT REFERENCES raw.users(user_id),
+  title_id BIGINT REFERENCES raw.titles(title_id),
+  watch_ms BIGINT,
+  device VARCHAR(32),
+  event_ts TIMESTAMP
+);
+
+-- @tier: Z2
+-- @engine: DBT
+-- @owner: growth-data
+-- @universe: Playback Telemetry
+-- @grain: One row / Event
+-- @sla: 10m
+-- @cost: 44.20
+-- @desc: Deduplicated playback events normalized from milliseconds to seconds and enriched with genre.
+CREATE TABLE silver.stg_watch_events AS
+WITH dedup AS (
+  SELECT
+    event_id,
+    user_id,
+    title_id,
+    ROUND(watch_ms / 1000.0, 2) AS duration_sec,
+    LOWER(device) AS device,
+    event_ts
+  FROM raw.watch_events
+)
+SELECT
+  d.event_id,
+  d.user_id,
+  d.title_id,
+  d.duration_sec,
+  t.genre,
+  d.device,
+  d.event_ts
+FROM dedup d
+LEFT JOIN raw.titles t ON d.title_id = t.title_id;
+
+-- @tier: Z2
+-- @engine: DBT
+-- @owner: growth-data
+-- @universe: Member Identity
+-- @grain: One row / Member
+-- @sla: 15m
+-- @cost: 31.00
+-- @desc: Privacy-governed member dimension joining subscriptions with SHA-256 hashed email identifiers.
+CREATE TABLE silver.dim_users AS
+SELECT
+  u.user_id,
+  SHA256(LOWER(u.email)) AS email_hash,
+  u.plan_tier,
+  u.region,
+  COALESCE(s.mrr_usd, 0) AS mrr_usd,
+  s.status AS sub_status,
+  DATEDIFF(day, u.created_at, CURRENT_DATE) AS tenure_days
+FROM raw.users u
+LEFT JOIN raw.subscriptions s ON u.user_id = s.user_id;
+
+-- @tier: Z2
+-- @engine: SQL
+-- @owner: growth-data
+-- @universe: Playback Telemetry
+-- @grain: User × Title × Hour
+-- @sla: 15m
+-- @cost: 68.90
+-- @desc: Hourly sessionized viewing facts rolling up millions of raw heartbeats for KPIs and churn ML.
+CREATE TABLE silver.fct_watch_sessions AS
+SELECT
+  w.user_id,
+  w.title_id,
+  DATE_TRUNC('hour', w.event_ts) AS session_hour,
+  SUM(w.duration_sec) AS total_sec,
+  COUNT(w.event_id) AS event_count,
+  MAX(w.device) AS primary_device
+FROM silver.stg_watch_events w
+GROUP BY w.user_id, w.title_id, DATE_TRUNC('hour', w.event_ts);
+
+-- @tier: Z2
+-- @engine: DBT
+-- @owner: ml-recs
+-- @universe: Catalog & Taste
+-- @grain: User × Genre
+-- @sla: 30m
+-- @cost: 52.30
+-- @desc: Rolling 30-day viewer-by-genre affinity scores fueling recommendation rows and retention cohorts.
+CREATE TABLE silver.int_title_affinity AS
+SELECT
+  s.user_id,
+  t.genre,
+  SUM(s.total_sec) / 60.0 AS watch_minutes_30d,
+  COUNT(s.title_id) AS distinct_titles,
+  AVG(t.runtime_min) AS avg_runtime_min
+FROM silver.fct_watch_sessions s
+INNER JOIN raw.titles t ON s.title_id = t.title_id
+GROUP BY s.user_id, t.genre;
+
+-- @tier: Z3
+-- @engine: SQL
+-- @owner: exec-bi
+-- @universe: Executive Intelligence
+-- @grain: Hour × Genre
+-- @sla: 30m
+-- @cost: 39.60
+-- @desc: Executive content performance mart tracking watch hours, active viewers, and genre engagement.
+CREATE TABLE gold.mart_content_kpi AS
+SELECT
+  s.session_hour,
+  a.genre,
+  SUM(s.total_sec) / 3600.0 AS watch_hours,
+  COUNT(s.user_id) AS active_viewers,
+  AVG(a.watch_minutes_30d) AS avg_affinity_min
+FROM silver.fct_watch_sessions s
+LEFT JOIN silver.int_title_affinity a ON s.user_id = a.user_id
+GROUP BY s.session_hour, a.genre;
+
+-- @tier: Z3
+-- @engine: ML
+-- @owner: ml-recs
+-- @universe: Revenue & Retention
+-- @grain: One row / Member
+-- @sla: 60m
+-- @cost: 124.80
+-- @desc: Flagship ML feature store powering churn propensity scoring, save offers, and plan health.
+CREATE TABLE gold.ml_churn_features AS
+SELECT
+  u.user_id,
+  u.plan_tier,
+  u.mrr_usd,
+  u.tenure_days,
+  COALESCE(SUM(s.total_sec), 0) AS watch_sec_7d,
+  COALESCE(AVG(a.watch_minutes_30d), 0) AS affinity_score
+FROM silver.dim_users u
+LEFT JOIN silver.fct_watch_sessions s ON u.user_id = s.user_id
+LEFT JOIN silver.int_title_affinity a ON u.user_id = a.user_id
+GROUP BY u.user_id, u.plan_tier, u.mrr_usd, u.tenure_days;
+
+-- @tier: Z3
+-- @engine: BI
+-- @owner: exec-bi
+-- @universe: Executive Intelligence
+-- @grain: One row / Hour
+-- @sla: 60m
+-- @cost: 29.40
+-- @desc: Board-ready executive summary uniting tracked MRR, total watch hours, and engagement index.
+CREATE TABLE gold.bi_exec_dashboard AS
+SELECT
+  m.session_hour,
+  SUM(m.watch_hours) AS total_watch_hours,
+  SUM(m.active_viewers) AS total_viewers,
+  SUM(f.mrr_usd) AS tracked_mrr_usd,
+  AVG(f.affinity_score) AS engagement_index
+FROM gold.mart_content_kpi m
+LEFT JOIN gold.ml_churn_features f ON 1 = 1
+GROUP BY m.session_hour;
+`;
+
+  const PRESET_SQL = {
+    dataflix: DATAFLIX_SQL,
+    drift: `-- @tier: Z1
+-- @engine: KAFKA
+-- @owner: core-platform
+-- @universe: Playback Telemetry
+-- @grain: Heartbeat event
+-- @sla: 2m
+-- @cost: 76.50
+-- @desc: Playback telemetry after watch_ms -> duration_sec schema migration.
+CREATE TABLE raw.watch_events (
+  event_id UUID PRIMARY KEY,
+  user_id BIGINT REFERENCES raw.users(user_id),
+  title_id BIGINT REFERENCES raw.titles(title_id),
+  duration_sec DECIMAL(10,2),
+  playback_codec VARCHAR(16),
+  device VARCHAR(32),
+  event_ts TIMESTAMP
+);`,
+    fraud: `-- @tier: Z1
+-- @engine: KAFKA
+-- @owner: trust-safety
+-- @universe: Trust & Safety
+-- @grain: One row / Login
+-- @sla: 1m
+-- @cost: 54.20
+CREATE TABLE raw.login_events (
+  login_id UUID PRIMARY KEY,
+  user_id BIGINT REFERENCES raw.users(user_id),
+  ip_address VARCHAR(45),
+  country_code VARCHAR(8),
+  is_vpn BOOLEAN,
+  login_ts TIMESTAMP
+);
+-- @tier: Z2
+-- @engine: DBT
+-- @owner: trust-safety
+-- @universe: Trust & Safety
+-- @grain: One row / Login
+CREATE TABLE silver.stg_login_risk AS
+SELECT l.login_id, l.user_id, SHA256(l.ip_address) AS ip_hash, l.country_code, l.is_vpn, u.email_hash
+FROM raw.login_events l LEFT JOIN silver.dim_users u ON l.user_id = u.user_id;
+-- @tier: Z3
+-- @engine: ML
+-- @owner: trust-safety
+-- @universe: Trust & Safety
+-- @grain: One row / Member
+CREATE TABLE gold.ml_fraud_scores AS
+SELECT r.user_id, COUNT(r.login_id) AS logins_24h, SUM(r.is_vpn) AS vpn_hits, MAX(f.mrr_usd) AS exposed_mrr
+FROM silver.stg_login_risk r LEFT JOIN gold.ml_churn_features f ON r.user_id = f.user_id GROUP BY r.user_id;`,
+    custom: `-- @tier: Z3
+-- @engine: SQL
+-- @owner: growth-data
+-- @universe: Revenue & Retention
+-- @grain: One row / VIP Member
+CREATE VIEW gold.vip_retention_cohort AS
+WITH high_value AS (
+  SELECT user_id, email_hash, mrr_usd, plan_tier FROM silver.dim_users WHERE mrr_usd >= 15
+),
+engagement AS (
+  SELECT user_id, SUM(total_sec) / 60.0 AS watch_min FROM silver.fct_watch_sessions GROUP BY user_id
+)
+SELECT h.user_id, h.email_hash, h.plan_tier, h.mrr_usd, COALESCE(e.watch_min, 0) AS watch_min
+FROM high_value h LEFT JOIN engagement e ON h.user_id = e.user_id;`
+  };
+
+  /* =========================================================================
+     2. REAL SQL PARSER & SCHEMA DIFF ENGINE
+     ========================================================================= */
+  const SQL_KW = new Set(['SELECT','FROM','WHERE','JOIN','INNER','LEFT','RIGHT','FULL','OUTER','CROSS','NATURAL','ON','USING','GROUP','BY','HAVING','ORDER','LIMIT','OFFSET','AS','WITH','RECURSIVE','CREATE','OR','REPLACE','TEMP','TEMPORARY','EXTERNAL','MATERIALIZED','TABLE','VIEW','IF','NOT','EXISTS','INSERT','INTO','OVERWRITE','VALUES','UPDATE','SET','DELETE','MERGE','WHEN','THEN','ELSE','END','CASE','AND','OR','IS','NULL','TRUE','FALSE','IN','BETWEEN','LIKE','DISTINCT','ALL','UNION','INTERSECT','EXCEPT','CAST','PRIMARY','KEY','FOREIGN','REFERENCES','UNIQUE','CONSTRAINT','OVER','PARTITION','CURRENT','DATE','TIMESTAMP']);
+  const HASH_FN = new Set(['SHA256','SHA2','SHA1','SHA512','MD5','HASH','MASK','REDACT','TOKENIZE']);
+  const AGG_FN = new Set(['SUM','COUNT','AVG','MIN','MAX','MEDIAN','ARRAY_AGG','STRING_AGG']);
+  const PII_RE = /email|phone|ssn|ip_addr|ip_address|credit_card|dob|password|address|full_name/i;
+  const JOIN_KEY_CANDIDATES = ['user_id', 'title_id', 'session_hour', 'genre', 'event_id'];
+
+  const stripQ = s => s && ((s[0]==='"'&&s.at(-1)==='"')||(s[0]==='`'&&s.at(-1)==='`')) ? s.slice(1,-1) : (s||'');
+  const normId = r => stripQ(String(r||'').trim()).toLowerCase();
+  const shortName = f => { const p=String(f||'').split('.').map(normId).filter(Boolean); return p[p.length-1]||normId(f); };
+
+  function tokenizeSql(sql) {
+    const out=[]; let i=0, line=1; const n=sql.length;
+    while (i<n) {
+      const ch=sql[i];
+      if (ch==='\n'){line++;i++;continue;} if(/\s/.test(ch)){i++;continue;}
+      if (ch==='-'&&sql[i+1]==='-'){let j=i+2;while(j<n&&sql[j]!=='\n')j++;out.push({t:'COM',v:sql.slice(i+2,j).trim(),l:line});i=j;continue;}
+      if (ch==="'"){let j=i+1;while(j<n){if(sql[j]==="'"&&sql[j+1]==="'"){j+=2;continue;}if(sql[j]==="'"){j++;break;}j++;}out.push({t:'STR',v:sql.slice(i,j),l:line});i=j;continue;}
+      if (ch==='"'||ch==='`'){let j=i+1;while(j<n&&sql[j]!==ch)j++;out.push({t:'ID',v:sql.slice(i+1,j),l:line});i=j+1;continue;}
+      if (/[0-9]/.test(ch)){let j=i;while(j<n&&/[0-9.]/.test(sql[j]))j++;out.push({t:'NUM',v:sql.slice(i,j),l:line});i=j;continue;}
+      if ('(),;.*+-/=<>:'.includes(ch)){out.push({t:'P',v:ch,l:line});i++;continue;}
+      if (/[A-Za-z_$]/.test(ch)){let j=i;while(j<n&&/[A-Za-z0-9_$]/.test(sql[j]))j++;const w=sql.slice(i,j),u=w.toUpperCase();out.push({t:SQL_KW.has(u)?'KW':'W',v:w,u,l:line});i=j;continue;}
+      i++;
+    }
+    return out;
+  }
+  const kw=(x,w)=>x&&x.t==='KW'&&x.u===w, punc=(x,c)=>x&&x.t==='P'&&x.v===c;
+  const idLike=x=>x&&(x.t==='W'||x.t==='ID'||(x.t==='KW'&&!['FROM','WHERE','JOIN','INNER','LEFT','RIGHT','FULL','CROSS','GROUP','ORDER','HAVING','LIMIT','ON','SELECT','AS','END','AND','OR'].includes(x.u)));
+  function findP(tk,o){let d=0;for(let i=o;i<tk.length;i++){if(punc(tk[i],'('))d++;else if(punc(tk[i],')')){d--;if(!d)return i;}}return tk.length-1;}
+  function splitC(tk){const o=[];let c=[],d=0,cd=0;for(const x of tk){if(punc(x,'('))d++;else if(punc(x,')'))d=Math.max(0,d-1);else if(kw(x,'CASE'))cd++;else if(kw(x,'END'))cd=Math.max(0,cd-1);if(!d&&!cd&&punc(x,',')){if(c.length)o.push(c);c=[];}else c.push(x);}if(c.length)o.push(c);return o;}
+  function readQ(tk,i){const p=[];if(!idLike(tk[i]))return{name:'',next:i};p.push(tk[i++].v);while(punc(tk[i],'.')&&idLike(tk[i+1])){p.push(tk[i+1].v);i+=2;}return{name:p.join('.'),next:i};}
+
+  function parseSel(tk, schemas, ctes) {
+    const allS=[], outM=new Map(), lc=new Map(ctes); let i=0;
+    if (kw(tk[i],'WITH')) { i++; if(kw(tk[i],'RECURSIVE'))i++; while(i<tk.length&&idLike(tk[i])){ const nm=normId(tk[i++].v); if(punc(tk[i],'('))i=findP(tk,i)+1; if(kw(tk[i],'AS'))i++; if(punc(tk[i],'(')){const cl=findP(tk,i);lc.set(nm,parseSel(tk.slice(i+1,cl),schemas,lc));i=cl+1;}else break; if(punc(tk[i],',')){i++;continue;} break; } }
+    const br=tk.slice(i); if(!kw(br[0],'SELECT'))return{sources:[],outputs:[]};
+    let p=1; if(kw(br[p],'DISTINCT'))p++; let fi=-1,d=0;
+    for(let k=p;k<br.length;k++){if(punc(br[k],'('))d++;else if(punc(br[k],')'))d=Math.max(0,d-1);if(!d&&kw(br[k],'FROM')){fi=k;break;}}
+    const selT=fi>=0?br.slice(p,fi):br.slice(p), fSec=[];
+    if(fi>=0){let ei=br.length,fd=0;for(let k=fi+1;k<br.length;k++){if(punc(br[k],'('))fd++;else if(punc(br[k],')'))fd=Math.max(0,fd-1);if(!fd&&(kw(br[k],'WHERE')||kw(br[k],'GROUP')||kw(br[k],'HAVING')||kw(br[k],'ORDER')||kw(br[k],'LIMIT'))){ei=k;break;}}fSec.push(...br.slice(fi+1,ei));}
+    const brS=[], am=new Map(); let f=0;
+    while(f<fSec.length){
+      const x=fSec[f];
+      if(x.t==='KW'&&['JOIN','INNER','LEFT','RIGHT','FULL','OUTER','CROSS','NATURAL'].includes(x.u)){f++;continue;}
+      if(punc(x,',')){f++;continue;}
+      if(kw(x,'ON')||kw(x,'USING')){let od=0;f++;while(f<fSec.length){if(punc(fSec[f],'('))od++;else if(punc(fSec[f],')'))od=Math.max(0,od-1);if(!od&&((fSec[f].t==='KW'&&['JOIN','INNER','LEFT','RIGHT','FULL','CROSS'].includes(fSec[f].u))||punc(fSec[f],',')))break;f++;}continue;}
+      if(idLike(x)){const q=readQ(fSec,f);f=q.next;const tb=shortName(q.name),isC=lc.has(tb);let al=tb;if(kw(fSec[f],'AS'))f++;if(fSec[f]&&idLike(fSec[f])&&fSec[f].t!=='KW'){al=normId(fSec[f].v);f++;}const s={table:tb,alias:al,isCte:isC};brS.push(s);am.set(al,s);am.set(tb,s);if(!isC)allS.push(s);else allS.push(...lc.get(tb).sources);continue;}
+      f++;
+    }
+    const rF=(s,c)=>s.isCte?(lc.get(s.table)?.outputs.find(o=>o.name===c)?.sources||[]):[{table:s.table,col:c}];
+    const rR=(q,cr)=>{const c=normId(cr);if(q&&am.has(normId(q)))return rF(am.get(normId(q)),c);const h=[];for(const s of brS){if(s.isCte){if(lc.get(s.table)?.outputs.some(o=>o.name===c))h.push(...rF(s,c));}else if(schemas.get(s.table)?.some(x=>x.name===c))h.push({table:s.table,col:c});}return h.length?h:(brS.length===1?rF(brS[0],c):[]);};
+    splitC(selT).forEach((it,idx)=>{
+      if(!it.length)return;
+      let et=it,on='';
+      if(it.length>=3&&kw(it[it.length-2],'AS')){on=normId(it.at(-1).v);et=it.slice(0,-2);}
+      else if(it.length>=2&&(it.at(-1).t==='W'||it.at(-1).t==='ID')&&!punc(it[it.length-2],'.')&&!punc(it[it.length-2],'(')){on=normId(it.at(-1).v);et=it.slice(0,-1);}
+      let hH=false,hA=false,hD=false; const refs=[],seen=new Set();
+      for(let k=0;k<et.length;k++){
+        const tk0=et[k];
+        if((tk0.t==='P'&&'+-*/'.includes(tk0.v))||kw(tk0,'COALESCE')||kw(tk0,'CASE')){hD=true;continue;}
+        if((tk0.t==='W'||tk0.t==='KW')&&punc(et[k+1],'(')){const u=tk0.u||tk0.v.toUpperCase();if(HASH_FN.has(u))hH=true;else if(AGG_FN.has(u))hA=true;else hD=true;continue;}
+        if(tk0.t==='W'&&['DAY','HOUR','MINUTE','MONTH','YEAR'].includes(tk0.u||'')&&k>0&&(punc(et[k-1],'(')||punc(et[k-1],',')))continue;
+        if(idLike(tk0)&&punc(et[k+1],'.')&&idLike(et[k+2])){for(const r of rR(tk0.v,et[k+2].v)){const key=`${r.table}.${r.col}`;if(!seen.has(key)){seen.add(key);refs.push(r);}}if(!on)on=normId(et[k+2].v);k+=2;continue;}
+        if(tk0.t==='W'||tk0.t==='ID'){if(['DAY','HOUR','MINUTE','MONTH','YEAR'].includes(tk0.u||''))continue;for(const r of rR('',tk0.v)){const key=`${r.table}.${r.col}`;if(!seen.has(key)){seen.add(key);refs.push(r);}}if(!on)on=normId(tk0.v);}
+      }
+      if(!on)on=`expr_${idx+1}`;
+      const transform=hH?'HASH':hA?'AGG':hD?'DERIVED':'DIRECT';
+      const expr=et.map(x=>x.v).join(' ').replace(/\s+\./g,'.').replace(/\.\s+/g,'.').replace(/\s+\(/g,'(').replace(/\(\s+/g,'(').replace(/\s+\)/g,')').replace(/\s+,/g,',');
+      outM.set(on,{name:on,expr,transform,sources:refs});
+    });
+    const ss=new Set(),sources=[];for(const s of allS)if(!ss.has(s.table)){ss.add(s.table);sources.push(s);}
+    return{sources,outputs:Array.from(outM.values())};
+  }
+
+  function parseSqlScript(raw) {
+    const tokens=tokenizeSql(raw||''); const stmts=[]; let cur=[],coms=[],d=0;
+    for(const t of tokens){if(t.t==='COM'){if(!cur.length)coms.push(t.v);continue;}if(punc(t,'('))d++;else if(punc(t,')'))d=Math.max(0,d-1);if(!d&&punc(t,';')){if(cur.length){stmts.push({tk:cur,coms});cur=[];coms=[];}continue;}cur.push(t);}
+    if(cur.length)stmts.push({tk:cur,coms});
+    const schemas=new Map(),tables=[],edges=[],colEdges=[];
+    for(const st of stmts){
+      const tk=st.tk,dir={};for(const c of st.coms){const m=c.match(/@(\w+)\s*:\s*(.+)$/);if(m)dir[m[1].toLowerCase()]=m[2].trim();}
+      const sql=(raw||'').split('\n').slice(Math.max(0,tk[0].l-1),tk.at(-1).l).join('\n').trim();
+      let i=0,full='',selT=null,colDefs=null;const fks=[];
+      if(kw(tk[i],'CREATE')){i++;if(kw(tk[i],'OR')&&kw(tk[i+1],'REPLACE'))i+=2;if(kw(tk[i],'TABLE')||kw(tk[i],'VIEW')){i++;const q=readQ(tk,i);full=q.name;i=q.next;if(punc(tk[i],'(')){const cl=findP(tk,i);if(kw(tk[cl+1],'AS'))selT=tk.slice(cl+2);else{colDefs=[];for(const p of splitC(tk.slice(i+1,cl))){if(!p.length||kw(p[0],'PRIMARY')||kw(p[0],'FOREIGN'))continue;const cn=normId(p[0].v);let ct=p[1]?p[1].v.toUpperCase():'STRING';if(punc(p[2],'(')){const cp=findP(p,2);ct+='('+p.slice(3,cp).map(x=>x.v).join('')+')';}const up=p.map(x=>x.u||x.v.toUpperCase()),isPk=up.includes('PRIMARY')&&up.includes('KEY'),ri=up.indexOf('REFERENCES');if(ri>=0&&p[ri+1]){const rq=readQ(p,ri+1),rt=shortName(rq.name),rc=(punc(p[rq.next],'(')&&p[rq.next+1])?normId(p[rq.next+1].v):cn;fks.push({from:rt,to:shortName(full),fc:rc,tc:cn});}colDefs.push({name:cn,type:ct,isPk,fk:ri>=0,pii:PII_RE.test(cn)?'EXPOSED':null});}}}else if(kw(tk[i],'AS'))selT=tk.slice(i+1);}}
+      if(!full)continue;
+      const id=shortName(full),tier=(dir.tier&&/^Z[123]$/i.test(dir.tier))?dir.tier.toUpperCase():(/^(raw|src)/i.test(full)?'Z1':/^(gold|mart|ml|bi)/i.test(full)?'Z3':'Z2');
+      const engine=(dir.engine||(id.startsWith('ml_')?'ML':id.startsWith('bi_')?'BI':id.startsWith('stg_')||id.startsWith('dim_')||id.startsWith('int_')?'DBT':tier==='Z1'?'PG':'SQL')).toUpperCase();
+      let columns=[];const ups=new Set();
+      if(colDefs){columns=colDefs;for(const f of fks){ups.add(f.from);edges.push({from:f.from,to:f.to,kind:'ER',cardinality:'1:N'});colEdges.push({fromTable:f.from,fromCol:f.fc,toTable:f.to,toCol:f.tc,transform:'FK'});}}
+      else if(selT){const ps=parseSel(selT,schemas,new Map());for(const s of ps.sources)if(s.table!==id)ups.add(s.table);for(const u of ups)edges.push({from:u,to:id,kind:'FLOW',cardinality:''});columns=ps.outputs.map(o=>{const upP=o.sources.some(r=>schemas.get(r.table)?.find(c=>c.name===r.col)?.pii==='EXPOSED'||PII_RE.test(r.col));const pii=(o.transform==='HASH'&&(upP||PII_RE.test(o.name)))?'HASHED':(upP||PII_RE.test(o.name))?'EXPOSED':null;const type=o.transform==='HASH'?'CHAR(64)':o.transform==='AGG'?'DOUBLE':(schemas.get(o.sources[0]?.table)?.find(c=>c.name===o.sources[0]?.col)?.type||'VARCHAR');for(const r of o.sources)if(r.table!==id)colEdges.push({fromTable:r.table,fromCol:r.col,toTable:id,toCol:o.name,transform:o.transform});return{name:o.name,type,expr:o.expr,transform:o.transform,pii,isPk:false};});}
+      schemas.set(id,columns);
+      tables.push({id,fullName:full,tier,engine,owner:dir.owner||'core-platform',universe:dir.universe||'Core Analytics',grain:dir.grain||'Tabular',sla:dir.sla||'30m',cost:dir.cost?parseFloat(dir.cost):32,desc:dir.desc||`Curated ${engine} dataset.`,sql,columns,upstreams:Array.from(ups)});
+    }
+    const eS=new Set(),dedupE=edges.filter(e=>{const k=`${e.from}->${e.to}`;if(eS.has(k)||e.from===e.to)return false;eS.add(k);return true;});
+    const cS=new Set(),dedupC=colEdges.filter(c=>{const k=`${c.fromTable}.${c.fromCol}->${c.toTable}.${c.toCol}`;if(cS.has(k))return false;cS.add(k);return true;});
+    return{tables,edges:dedupE,columnEdges:dedupC,warnings:[],errors:[]};
+  }
+
+  function computeSchemaDiff(oc,nc){
+    const d=[],om=new Map((oc||[]).map(c=>[c.name,c])),nm=new Map((nc||[]).map(c=>[c.name,c])),rem=[],add=[];
+    for(const [k,c] of om)if(!nm.has(k))rem.push(c);
+    for(const [k,c] of nm)if(!om.has(k))add.push(c);
+    const used=new Set();
+    for(const r of rem){const m=add.find(a=>!used.has(a.name)&&/ms|sec|min|dur/i.test(r.name)&&/ms|sec|min|dur/i.test(a.name));if(m){used.add(m.name);d.push({kind:'RENAMED',from:r.name,to:m.name,fromType:r.type,toType:m.type});}else d.push({kind:'REMOVED',col:r.name,fromType:r.type});}
+    for(const a of add)if(!used.has(a.name))d.push({kind:'ADDED',col:a.name,toType:a.type});
+    return d;
+  }
+
+  /* =========================================================================
+     3. RICH METADATA ENGINE (Synthesizes Story, Cast, Blast Radius & Art!)
+     ========================================================================= */
+  const ENGINE_THEME = {
+    PG:    { a:'#172554', b:'#0a0c14', accent:'#60a5fa' },
+    KAFKA: { a:'#4c0519', b:'#0f070c', accent:'#fb7185' },
+    DBT:   { a:'#431407', b:'#0f0906', accent:'#fb923c' },
+    SQL:   { a:'#083344', b:'#070c12', accent:'#38bdf8' },
+    ML:    { a:'#064e3b', b:'#060f0d', accent:'#34d399' },
+    BI:    { a:'#3b0764', b:'#0d0713', accent:'#c084fc' }
+  };
+
+  const SEED_METRICS = {
+    users:              { rows:'4.82M', num:4.82e6, fresh:2,  sla:5,  match:99, spark:[4.58,4.62,4.65,4.70,4.74,4.79,4.82], runs:['ok','ok','ok','ok','ok','ok','ok'] },
+    subscriptions:      { rows:'3.19M', num:3.19e6, fresh:3,  sla:5,  match:98, spark:[3.08,3.10,3.11,3.12,3.14,3.17,3.19], runs:['ok','ok','ok','ok','ok','ok','ok'] },
+    titles:             { rows:'18.4K', num:18400,  fresh:12, sla:30, match:96, spark:[17.9,18.0,18.1,18.2,18.2,18.3,18.4], runs:['ok','ok','ok','ok','ok','ok','ok'] },
+    watch_events:       { rows:'912M',  num:912e6,  fresh:1,  sla:2,  match:99, spark:[720,760,810,690,855,890,912],       runs:['ok','ok','ok','drift','ok','ok','ok'] },
+    stg_watch_events:   { rows:'889M',  num:889e6,  fresh:6,  sla:10, match:97, spark:[710,745,795,675,830,868,889],       runs:['ok','ok','ok','drift','warn','ok','ok'] },
+    dim_users:          { rows:'4.82M', num:4.82e6, fresh:9,  sla:15, match:99, spark:[4.58,4.62,4.65,4.70,4.74,4.79,4.82], runs:['ok','ok','ok','ok','ok','ok','ok'] },
+    fct_watch_sessions: { rows:'128M',  num:128e6,  fresh:42, sla:15, match:94, spark:[118,122,126,64,104,121,128],        runs:['ok','ok','ok','drift','fail','warn','warn'] },
+    int_title_affinity: { rows:'26.4M', num:26.4e6, fresh:21, sla:30, match:97, spark:[23.1,23.8,24.4,21.0,24.9,25.8,26.4], runs:['ok','ok','ok','ok','warn','ok','ok'] },
+    mart_content_kpi:   { rows:'412K',  num:412e3,  fresh:38, sla:30, match:95, spark:[390,398,405,215,360,396,412],        runs:['ok','ok','ok','ok','fail','warn','warn'] },
+    ml_churn_features:  { rows:'4.82M', num:4.82e6, fresh:67, sla:60, match:96, spark:[4.6,4.63,4.66,4.2,4.55,4.75,4.82],    runs:['ok','ok','ok','ok','warn','warn','ok'] },
+    bi_exec_dashboard:  { rows:'86.2K', num:86200,  fresh:54, sla:60, match:95, spark:[82,83,84,52,78,84,86.2],             runs:['ok','ok','ok','ok','warn','ok','ok'] }
+  };
+
+  const state = {
+    theme: 'dark',
+    view: 'home',         // 'home' | 'table' | 'column' | 'mylist'
+    genre: 'all',
+    spotlightId: 'fct_watch_sessions',
+    recentId: 'dim_users',
+    myList: new Set(['dim_users', 'fct_watch_sessions', 'ml_churn_features']),
+    nodes: [], nodeMap: new Map(), edges: [], columnEdges: [], openLineageEvents: [],
+    rawSql: DATAFLIX_SQL,
+    selectedNodeId: null, selectedCol: null,
+    colFilter: 'all', overlay: 'clean',
+    detailId: null, detailTab: 'cols',
+    panX: 40, panY: 40, zoom: 1, rankGroups: [], sse: null
+  };
+
+  function getTransitive(id, dir) {
+    const out = new Set(); const q = [id];
+    while (q.length) {
+      const cur = q.shift();
+      for (const e of state.edges) {
+        const nxt = dir === 'down' ? (e.from === cur ? e.to : null) : (e.to === cur ? e.from : null);
+        if (nxt && !out.has(nxt) && nxt !== id) { out.add(nxt); q.push(nxt); }
+      }
+    }
+    return Array.from(out);
+  }
+
+  function getMetadataProfile(node) {
+    const upDirect = state.edges.filter(e => e.to === node.id).map(e => e.from);
+    const dnDirect = state.edges.filter(e => e.from === node.id).map(e => e.to);
+    const downAll = getTransitive(node.id, 'down');
+    const upAll = getTransitive(node.id, 'up');
+    const downCost = downAll.reduce((sum, id) => sum + (state.nodeMap.get(id)?.cost || 0), 0);
+    const totalImpactCost = (node.cost || 0) + downCost;
+    const blastScore = downAll.length * 120 + totalImpactCost;
+
+    // Semantic micro-tags ("Genres / Moods")
+    const tags = [];
+    if (node.status === 'BREACH') tags.push({ label:'SLA Breach', cls:'brand' });
+    if (node.status === 'DRIFT') tags.push({ label:'Schema Drift', cls:'gold' });
+    if (node.columns.some(c => c.pii === 'EXPOSED')) tags.push({ label:'PII Vault', cls:'brand' });
+    if (node.columns.some(c => c.pii === 'HASHED')) tags.push({ label:'SHA-256 Masked', cls:'gold' });
+    if (node.engine === 'KAFKA') tags.push({ label:'High Velocity', cls:'sky' });
+    if (node.engine === 'ML') tags.push({ label:'ML Feature Store', cls:'ok' });
+    if (node.engine === 'BI') tags.push({ label:'Executive Board', cls:'ok' });
+    if (node.columns.some(c => c.name === 'mrr_usd' || c.name === 'tracked_mrr_usd')) tags.push({ label:'Revenue-Critical', cls:'gold' });
+    if (node.columns.some(c => c.transform === 'AGG')) tags.push({ label:'Aggregated Fact', cls:'' });
+    if (tags.length === 0) tags.push({ label:node.grain, cls:'' });
+
+    // Featured "Cast" columns: prioritize PK, PII, Hashed, Drift, then metrics
+    const scoredCols = [...node.columns].sort((a, b) => {
+      const sc = c => (c.pii==='EXPOSED'?6:0)+(c.pii==='HASHED'?5:0)+(c.drifted?5:0)+(c.isPk?4:0)+(/mrr|sec|hours|score|email|affinity|tenure/.test(c.name)?3:0)+(c.transform==='AGG'?2:0);
+      return sc(b) - sc(a);
+    });
+    const cast = scoredCols.slice(0, 4);
+
+    // Join keys present in this table
+    const joinKeys = JOIN_KEY_CANDIDATES.filter(jk => node.columns.some(c => c.name === jk));
+
+    // Synthesize human editorial "Story of This Data" straight from real parsed metadata
+    const originTxt = upDirect.length ? `Born from <strong>${upDirect.join(' + ')}</strong>` : `Original <strong>${node.engine}</strong> source ledger`;
+    const piiCount = node.columns.filter(c => c.pii === 'EXPOSED').length;
+    const hashCount = node.columns.filter(c => c.pii === 'HASHED').length;
+    const veilTxt = piiCount ? ` · holds <strong>${piiCount} exposed PII field</strong>` : hashCount ? ` · protects identity via <strong>SHA-256</strong>` : '';
+    const impactTxt = downAll.length ? `, powering <strong>${downAll.length} downstream assets</strong> (<strong>$${totalImpactCost.toFixed(0)}/d</strong> combined footprint)` : `, completing the executive reporting line`;
+    const story = `${originTxt} at <strong>${node.grain}</strong> grain (${node.rows} rows)${veilTxt}${impactTxt}.`;
+
+    const runs = node.runs ? [...node.runs] : ['ok','ok','ok','ok','ok','ok','ok'];
+    if (node.status === 'BREACH') runs[6] = 'fail';
+    else if (node.status === 'DRIFT') runs[6] = 'drift';
+
+    return { upDirect, dnDirect, downAll, upAll, downCost, totalImpactCost, blastScore, tags, cast, joinKeys, story, runs };
+  }
+
+  function getRelationshipBridge(anchorId, targetId) {
+    if (state.edges.some(e => e.from === anchorId && e.to === targetId)) return 'Downstream Consumer';
+    if (state.edges.some(e => e.from === targetId && e.to === anchorId)) return 'Upstream Input';
+    const a = state.nodeMap.get(anchorId), b = state.nodeMap.get(targetId);
+    if (!a || !b) return 'Related';
+    const shared = JOIN_KEY_CANDIDATES.find(k => a.columns.some(c => c.name === k) && b.columns.some(c => c.name === k));
+    if (shared) return `Shares ${shared}`;
+    if (a.universe === b.universe) return a.universe;
+    return `Same Owner`;
+  }
+
+  /* =========================================================================
+     4. ORGANIC METADATA CONSTELLATION ARTWORK (Every curve = real metadata!)
+     ========================================================================= */
+  function makeMetadataConstellation(node, isHero = false) {
+    const th = ENGINE_THEME[node.engine] || ENGINE_THEME.SQL;
+    const prof = getMetadataProfile(node);
+    const isBreach = node.status === 'BREACH';
+    const isDrift = node.status === 'DRIFT';
+    const bgA = isBreach ? '#5c0615' : isDrift ? '#4d2b06' : th.a;
+    const bgB = isBreach ? '#0d0407' : '#08080c';
+    const mainGlow = isBreach ? '#ff3b47' : isDrift ? '#fbbf24' : th.accent;
+
+    const W = isHero ? 1280 : 300;
+    const H = isHero ? 480 : 186;
+    const cx = isHero ? W * 0.74 : W * 0.68;
+    const cy = isHero ? H * 0.56 : H * 0.44;
+    const baseR = isHero ? 68 : 34;
+
+    const cols = node.columns || [];
+    const uid = `mc_${node.id}_${isHero ? 'h' : 'c'}_${Math.random().toString(36).slice(2,6)}`;
+
+    // 7-day volume silhouette wave behind the constellation
+    const vals = node.spark?.length >= 2 ? node.spark : [10, 12, 11, 14, 15, 16, 18];
+    const minV = Math.min(...vals), maxV = Math.max(...vals), rng = maxV - minV || 1;
+    const xs0 = isHero ? W * 0.34 : 0;
+    const wavePts = vals.map((v, i) => {
+      const x = xs0 + (i / (vals.length - 1)) * (W - xs0);
+      const y = (isHero ? H * 0.80 : H * 0.72) - ((v - minV) / rng) * (isHero ? 150 : 48);
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    }).join(' ');
+
+    // Incoming curved silk arcs (one per real upstream parent!)
+    let arcs = '';
+    const upCount = prof.upDirect.length;
+    for (let i = 0; i < upCount; i++) {
+      const fy = cy + (i - (upCount - 1) / 2) * (isHero ? 72 : 28);
+      const sx = isHero ? W * 0.40 : -10;
+      arcs += `<path d="M ${sx} ${fy} C ${sx + (cx - sx) * 0.55} ${fy}, ${cx - baseR * 1.4} ${cy}, ${cx - baseR * 0.4} ${cy}" fill="none" stroke="${mainGlow}" stroke-opacity="${isHero ? 0.36 : 0.32}" stroke-width="${isHero ? 2.2 : 1.2}" />`;
+    }
+    // Outgoing curved silk arcs (one per real downstream sequel!)
+    const dnCount = prof.dnDirect.length;
+    for (let i = 0; i < dnCount; i++) {
+      const ty = cy + (i - (dnCount - 1) / 2) * (isHero ? 82 : 30);
+      const ex = W + 12;
+      const col = isBreach ? '#ff3b47' : mainGlow;
+      arcs += `<path d="M ${cx + baseR * 0.4} ${cy} C ${cx + baseR * 1.5} ${cy}, ${ex - (ex - cx) * 0.45} ${ty}, ${ex} ${ty}" fill="none" stroke="${col}" stroke-opacity="${isHero ? 0.46 : 0.36}" stroke-width="${isHero ? 2.4 : 1.3}" />`;
+    }
+
+    // Orbiting real column dots & delicate hairline spokes ("Cast of Columns")
+    let colNodes = '';
+    cols.forEach((c, idx) => {
+      const ang = -Math.PI * 0.8 + (idx / Math.max(1, cols.length)) * Math.PI * 2;
+      const rad = baseR + (idx % 2 === 0 ? (isHero ? 22 : 9) : (isHero ? 56 : 22));
+      const px = cx + Math.cos(ang) * rad;
+      const py = cy + Math.sin(ang) * rad;
+      const dotCol = c.pii === 'EXPOSED' ? '#ff3b47' : (c.pii === 'HASHED' || c.drifted) ? '#fbbf24' : c.isPk ? '#38bdf8' : c.transform === 'AGG' ? '#34d399' : '#d4d4d8';
+      const dotR = isHero ? (c.pii || c.isPk ? 6 : 4) : (c.pii || c.isPk ? 3.2 : 2.2);
+      colNodes += `<line x1="${cx}" y1="${cy}" x2="${px.toFixed(1)}" y2="${py.toFixed(1)}" stroke="${dotCol}" stroke-opacity="0.22" stroke-width="${isHero ? 1.2 : 0.7}" />`;
+      colNodes += `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${dotR}" fill="${dotCol}" fill-opacity="0.92" />`;
+      if (isHero && (c.pii || c.isPk || idx < 5)) {
+        const lx = cx + Math.cos(ang) * (rad + 16);
+        const ly = cy + Math.sin(ang) * (rad + 16);
+        const anc = Math.cos(ang) < -0.2 ? 'end' : Math.cos(ang) > 0.2 ? 'start' : 'middle';
+        colNodes += `<text x="${lx.toFixed(1)}" y="${(ly + 3).toFixed(1)}" text-anchor="${anc}" font-family="ui-monospace,Menlo,monospace" font-size="11" fill="${dotCol}" fill-opacity="0.88">${c.name}</text>`;
+      }
+    });
+
+    return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" class="w-full h-full block">
+      <defs>
+        <linearGradient id="${uid}_bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${bgA}" /><stop offset="100%" stop-color="${bgB}" /></linearGradient>
+        <radialGradient id="${uid}_rad" cx="${isHero ? '74%' : '68%'}" cy="${isHero ? '48%' : '44%'}" r="54%"><stop offset="0%" stop-color="${mainGlow}" stop-opacity="${isHero ? '0.28' : '0.26'}" /><stop offset="100%" stop-color="${mainGlow}" stop-opacity="0" /></radialGradient>
+        <linearGradient id="${uid}_area" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${mainGlow}" stop-opacity="0.22" /><stop offset="100%" stop-color="${mainGlow}" stop-opacity="0" /></linearGradient>
+      </defs>
+      <rect width="${W}" height="${H}" fill="url(#${uid}_bg)" />
+      <rect width="${W}" height="${H}" fill="url(#${uid}_rad)" />
+      <polygon points="${xs0},${H} ${wavePts} ${W},${H}" fill="url(#${uid}_area)" />
+      <polyline points="${wavePts}" fill="none" stroke="${mainGlow}" stroke-opacity="0.34" stroke-width="${isHero ? 2 : 1.2}" />
+      ${arcs}
+      <circle cx="${cx}" cy="${cy}" r="${baseR + (isHero ? 56 : 22)}" fill="none" stroke="${mainGlow}" stroke-opacity="0.10" stroke-dasharray="3 6" />
+      <circle cx="${cx}" cy="${cy}" r="${baseR}" fill="none" stroke="${mainGlow}" stroke-opacity="0.24" stroke-width="1" />
+      ${colNodes}
+      <circle cx="${cx}" cy="${cy}" r="${isHero ? 15 : 6.5}" fill="${mainGlow}" fill-opacity="0.24" class="pulse-ring" />
+      <circle cx="${cx}" cy="${cy}" r="${isHero ? 7 : 3.4}" fill="${mainGlow}" />
+    </svg>`;
+  }
+
+  /* =========================================================================
+     5. HOME VIEW: SPOTLIGHT + METADATA SHELVES + TOP IMPACT RANKING
+     ========================================================================= */
+  function renderCadenceHtml(runs) {
+    const map = { ok:'#34d399', warn:'#fbbf24', drift:'#f59e0b', fail:'#e50914' };
+    return `<span class="cadence" title="7-day run chronicle (T-6d → Today)">${runs.map((r,i)=>`<i style="background:${map[r]||'#34d399'}; height:${r==='fail'?12:r==='drift'?11:8}px;" title="T-${6-i}d: ${r.toUpperCase()}"></i>`).join('')}</span>`;
+  }
+
+  function renderCardHtml(node, opts = {}) {
+    const { grid = false, bridge = '' } = opts;
+    const p = getMetadataProfile(node);
+    const pct = Math.min(100, Math.round((node.fresh / Math.max(1, node.slaTarget)) * 100));
+    const barCol = node.status === 'BREACH' ? '#e50914' : node.status === 'DRIFT' ? '#fbbf24' : pct > 90 ? '#fb7185' : '#34d399';
+    const inList = state.myList.has(node.id);
+
+    const statusBadge = node.status === 'BREACH' ? `<span class="px-1.5 py-0.5 rounded font-mono text-[9px] font-bold" style="background:#e50914;color:#fff;">SLA BREACH</span>`
+                      : node.status === 'DRIFT' ? `<span class="px-1.5 py-0.5 rounded font-mono text-[9px] font-bold" style="background:#fbbf24;color:#0a0a0d;">DRIFT</span>`
+                      : '';
+
+    const castChips = p.cast.slice(0, 3).map(c =>
+      `<span class="card-cast-chip ${c.pii==='EXPOSED'?'pii':c.pii==='HASHED'?'hash':''}">${c.name}</span>`
+    ).join('');
+
+    return `<article class="title-card" data-card="${node.id}" style="${grid ? 'flex:none; width:100%;' : ''}">
+      <div class="title-card-art">${makeMetadataConstellation(node, false)}</div>
+      <div class="title-card-scrim"></div>
+      ${bridge ? `<span class="bridge-pill">${bridge}</span>` : ''}
+      <div class="title-card-body">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-mono text-[9.5px] font-bold uppercase tracking-wider truncate" style="color:rgba(255,255,255,0.76);">${node.universe}</span>
+          ${statusBadge}
+        </div>
+        <div>
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-mono text-[14.5px] font-bold leading-tight truncate">${node.id}</span>
+            ${renderCadenceHtml(p.runs)}
+          </div>
+          <div class="mt-1 flex items-center gap-2 font-mono text-[10.5px]" style="color:rgba(255,255,255,0.72);">
+            <span>${node.engine}</span><span>·</span><span>${node.rows}</span><span>·</span><span>$${Number(node.cost||0).toFixed(0)}/d</span><span>·</span><span>↓${p.downAll.length}</span>
+          </div>
+          <div class="card-cast-row">${castChips}</div>
+          <div class="card-hover-bar">
+            <span class="font-mono text-[9.5px]" style="color:rgba(255,255,255,0.68);">${node.grain}</span>
+            <div class="flex gap-1">
+              <button class="mini-btn" data-act="trace" data-id="${node.id}">Trace</button>
+              <button class="mini-btn" data-act="list" data-id="${node.id}">${inList ? '✓' : '+'}</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="title-card-progress"><i style="width:${pct}%; background:${barCol};"></i></div>
+    </article>`;
+  }
+
+  function renderHome() {
+    const isList = state.view === 'mylist';
+    const heroBox = document.getElementById('hero-box');
+    const filterWrap = document.getElementById('filter-bar').parentElement;
+    const shelves = document.getElementById('shelves-box');
+
+    document.getElementById('mylist-count').textContent = state.myList.size ? `(${state.myList.size})` : '';
+    const totalSpend = state.nodes.reduce((s, n) => s + (n.cost || 0), 0);
+    document.getElementById('catalog-stats').textContent = `${state.nodes.length} assets · ${state.columnEdges.length} column threads · $${totalSpend.toFixed(0)}/d`;
+
+    if (isList) {
+      heroBox.classList.add('hidden'); filterWrap.classList.add('hidden');
+      const saved = Array.from(state.myList).map(id => state.nodeMap.get(id)).filter(Boolean);
+      shelves.innerHTML = `<div class="px-5 sm:px-10 pt-24">
+        <h1 class="text-2xl sm:text-3xl font-black tracking-tight m-0">My List</h1>
+        <p class="text-sm mt-1 mb-6 m-0" style="color:var(--ink-muted);">Your watched datasets, SLA cadences, and downstream blast radii.</p>
+        ${saved.length ? `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">${saved.map(n => renderCardHtml(n, { grid:true })).join('')}</div>`
+          : `<div class="rounded-2xl p-10 text-center" style="background:var(--surface); border:1px solid var(--border); color:var(--ink-muted);">Click <strong>+</strong> on any card to watch it here.</div>`}
+      </div>`;
+      bindCards(shelves); return;
+    }
+
+    heroBox.classList.remove('hidden'); filterWrap.classList.remove('hidden');
+
+    // Hero Billboard with REAL Metadata Constellation artwork + Story synopsis
+    const spot = state.nodeMap.get(state.spotlightId) || state.nodes[0];
+    if (spot) {
+      const p = getMetadataProfile(spot);
+      const inList = state.myList.has(spot.id);
+      const picks = ['fct_watch_sessions', 'watch_events', 'dim_users', 'ml_churn_features'].filter(id => state.nodeMap.has(id));
+      heroBox.innerHTML = `
+        <div class="hero-art">${makeMetadataConstellation(spot, true)}</div>
+        <div class="hero-scrim-l"></div>
+        <div class="hero-scrim-b"></div>
+        <div class="hero-content">
+          <div class="flex items-center gap-2 mb-3 flex-wrap">
+            <span class="flex h-5 w-5 items-center justify-center rounded text-[11px] font-black text-white" style="background:var(--brand);">D</span>
+            <span class="text-[11px] font-bold tracking-[0.16em] uppercase" style="color:var(--ink-muted);">${spot.universe} · ${spot.engine}</span>
+            ${p.tags.slice(0, 3).map(t => `<span class="meta-tag ${t.cls}">${t.label}</span>`).join('')}
+          </div>
+          <h1 class="text-3xl sm:text-5xl font-black tracking-tight leading-[1.05] m-0 font-mono">${spot.id}</h1>
+          <div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] font-medium">
+            <span class="font-bold" style="color:var(--ok);">${spot.match}% Health</span>
+            <span style="color:var(--ink-muted);">${spot.rows} rows</span>
+            <span style="color:var(--ink-muted);">${spot.grain}</span>
+            <span style="color:var(--ink-muted);">SLA ${spot.sla}</span>
+            <span style="color:var(--ink-muted);">$${p.totalImpactCost.toFixed(0)}/d impact</span>
+            ${renderCadenceHtml(p.runs)}
+          </div>
+          <p class="mt-3.5 text-sm sm:text-[14.5px] leading-relaxed m-0 max-w-[580px]" style="color:var(--ink-muted);">${p.story}</p>
+          <div class="mt-3 flex flex-wrap items-center gap-1.5">
+            <span class="text-[11px] font-semibold mr-1" style="color:var(--ink-dim);">Cast:</span>
+            ${p.cast.map(c => `<button class="meta-tag cursor-pointer hover:border-white/40 font-mono !text-[10.5px]" data-hero-col="${spot.id}:${c.name}">${c.name}</button>`).join('')}
+          </div>
+          <div class="mt-6 flex flex-wrap items-center gap-2.5">
+            <button id="hero-play" class="df-btn cta"><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>Explore Lineage</button>
+            <button id="hero-cols" class="df-btn cta2">Column Lineage</button>
+            <button id="hero-info" class="df-btn cta2"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>Story Sheet</button>
+            <button id="hero-list" class="df-btn cta2 !px-3.5">${inList ? '✓ In List' : '+ My List'}</button>
+          </div>
+        </div>
+        <div class="hidden lg:flex items-center gap-1.5 absolute right-10 bottom-10 z-10">
+          ${picks.map(id => `<button class="genre-pill !py-1 !px-2.5 !text-[11px] font-mono ${id === spot.id ? 'active' : ''}" data-spot="${id}">${id.replace(/^(fct_|stg_|dim_|ml_)/,'')}</button>`).join('')}
+        </div>
+      `;
+      document.getElementById('hero-play').addEventListener('click', () => openLineageFor(spot.id, 'table'));
+      document.getElementById('hero-cols').addEventListener('click', () => openLineageFor(spot.id, 'column'));
+      document.getElementById('hero-info').addEventListener('click', () => openDetail(spot.id));
+      document.getElementById('hero-list').addEventListener('click', () => toggleMyList(spot.id));
+      heroBox.querySelectorAll('[data-spot]').forEach(b => b.addEventListener('click', () => { state.spotlightId = b.dataset.spot; renderHome(); }));
+      heroBox.querySelectorAll('[data-hero-col]').forEach(b => b.addEventListener('click', () => { const [t,c] = b.dataset.heroCol.split(':'); state.selectedNodeId=t; state.selectedCol={table:t,col:c}; setView('column'); }));
+    }
+
+    // Filtered grid if a metadata facet pill is chosen
+    if (state.genre !== 'all') {
+      const list = state.nodes.filter(n => {
+        if (state.genre === 'Z1' || state.genre === 'Z2' || state.genre === 'Z3') return n.tier === state.genre;
+        if (state.genre === 'pii') return n.columns.some(c => c.pii);
+        if (state.genre === 'alert') return n.status !== 'HEALTHY' || n.fresh > n.slaTarget;
+        if (state.genre.startsWith('join:')) { const k = state.genre.slice(5); return n.columns.some(c => c.name === k); }
+        return true;
+      });
+      shelves.innerHTML = `<div class="px-5 sm:px-10 pt-5">
+        <div class="text-sm font-semibold mb-4" style="color:var(--ink-muted);">${list.length} connected dataset(s)</div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">${list.map(n => renderCardHtml(n, { grid:true, bridge: state.genre.startsWith('join:') ? `Key: ${state.genre.slice(5)}` : '' })).join('')}</div>
+      </div>`;
+      bindCards(shelves); return;
+    }
+
+    // Metadata-Connected Netflix Shelves
+    const alerts = state.nodes.filter(n => n.status !== 'HEALTHY' || n.fresh > n.slaTarget || n.columns.some(c => c.pii === 'EXPOSED'));
+    const anchor = state.nodeMap.get(state.recentId) || state.nodes[0];
+    const relSet = anchor ? Array.from(new Set([
+      ...state.edges.filter(e => e.from === anchor.id).map(e => e.to),
+      ...state.edges.filter(e => e.to === anchor.id).map(e => e.from),
+      ...state.nodes.filter(n => n.id !== anchor.id && n.columns.some(c => c.name === 'user_id') && anchor.columns.some(c => c.name === 'user_id')).map(n => n.id)
+    ])).map(id => state.nodeMap.get(id)).filter(Boolean) : [];
+    const topImpact = [...state.nodes].sort((a, b) => getMetadataProfile(b).blastScore - getMetadataProfile(a).blastScore).slice(0, 6);
+    const byUserKey = state.nodes.filter(n => n.columns.some(c => c.name === 'user_id'));
+    const piiVaults = state.nodes.filter(n => n.columns.some(c => c.pii));
+    const execMarts = state.nodes.filter(n => n.tier === 'Z3');
+
+    const shelf = (title, sub, items, opts = {}) => !items.length ? '' : `<section class="shelf">
+      <div class="shelf-head">
+        <h2 class="shelf-title">${title} ${sub ? `<span class="text-[11.5px] font-medium" style="color:var(--ink-dim);">${sub}</span>` : ''}</h2>
+      </div>
+      <div class="shelf-rail">
+        ${items.map((n, i) => opts.ranked
+          ? `<div class="top-item"><span class="top-num">${i + 1}</span>${renderCardHtml(n)}</div>`
+          : renderCardHtml(n, { bridge: opts.bridgeFn ? opts.bridgeFn(n) : '' })).join('')}
+      </div>
+    </section>`;
+
+    shelves.innerHTML = [
+      shelf('Needs Attention Right Now', `${alerts.length} active signals · schema drift, SLA & exposed PII`, alerts),
+      anchor && relSet.length ? shelf(`Because you explored ${anchor.id}`, 'Connected by SQL edges, shared join keys & universe', relSet, { bridgeFn: n => getRelationshipBridge(anchor.id, n.id) }) : '',
+      shelf('Top Impact in Dataflix', 'Ranked by downstream blast radius + daily compute', topImpact, { ranked: true }),
+      shelf('Connected by Join Key: user_id', `${byUserKey.length} datasets spanning Z1 → Z2 → Z3`, byUserKey, { bridgeFn: n => n.columns.some(c => c.isPk && c.name === 'user_id') ? 'PK · Origin' : 'FK / Join' }),
+      shelf('Privacy & PII Vaults', 'Auto-detected personal data & SHA-256 masking chains', piiVaults, { bridgeFn: n => n.columns.some(c => c.pii === 'HASHED') ? 'SHA-256 Veiled' : 'Exposed PII' }),
+      shelf('Gold Flagships, ML & Executive BI', 'Downstream assets powering decisions & models', execMarts)
+    ].join('');
+
+    bindCards(shelves);
+  }
+
+  function bindCards(root) {
+    root.querySelectorAll('.title-card').forEach(el => {
+      el.addEventListener('click', e => {
+        const act = e.target.closest('[data-act]');
+        if (act) {
+          e.stopPropagation();
+          if (act.dataset.act === 'trace') openLineageFor(act.dataset.id, 'table');
+          else toggleMyList(act.dataset.id);
+          return;
+        }
+        state.recentId = el.dataset.card;
+        openDetail(el.dataset.card);
+      });
+    });
+  }
+
+  function toggleMyList(id) {
+    if (state.myList.has(id)) { state.myList.delete(id); showToast(`Removed ${id} from My List`, 'var(--ink-muted)'); }
+    else { state.myList.add(id); showToast(`Added ${id} to My List`, 'var(--ok)'); }
+    if (state.view === 'home' || state.view === 'mylist') renderHome();
+    if (state.detailId === id) renderDetail();
+  }
+
+  /* =========================================================================
+     6. METADATA STORY DETAIL SHEET (Credits, Story, Chronicle, Episode Columns)
+     ========================================================================= */
+  function openDetail(id, tab = 'cols') {
+    state.detailId = id; state.detailTab = tab; state.recentId = id;
+    document.getElementById('detail-modal').classList.remove('hidden');
+    document.getElementById('detail-modal').classList.add('flex');
+    renderDetail();
+  }
+  function closeDetail() {
+    document.getElementById('detail-modal').classList.add('hidden');
+    document.getElementById('detail-modal').classList.remove('flex');
+    state.detailId = null;
+  }
+
+  function buildUniverseSvg(node) {
+    const ups = state.edges.filter(e => e.to === node.id).map(e => state.nodeMap.get(e.from)).filter(Boolean);
+    const dns = state.edges.filter(e => e.from === node.id).map(e => state.nodeMap.get(e.to)).filter(Boolean);
+    const rows = Math.max(ups.length, dns.length, 1);
+    const H = Math.max(200, rows * 64 + 40), W = 800, cy = H / 2;
+    const nodeBox = (n, x, y, self) => `<g class="cursor-pointer" data-minijump="${n.id}">
+      <rect x="${x}" y="${y}" width="198" height="48" rx="10" fill="${self ? 'var(--brand-soft)' : 'var(--surface)'}" stroke="${self ? 'var(--brand)' : 'var(--border-strong)'}" stroke-width="${self ? 2 : 1}" />
+      <text x="${x+12}" y="${y+18}" font-family="ui-monospace,Menlo,monospace" font-size="9" font-weight="700" fill="${self ? 'var(--brand)' : 'var(--ink-dim)'}">${n.engine} · ${n.universe}</text>
+      <text x="${x+12}" y="${y+35}" font-family="ui-monospace,Menlo,monospace" font-size="11.5" font-weight="700" fill="var(--ink)">${n.id.length>22?n.id.slice(0,20)+'…':n.id}</text>
+    </g>`;
+    let wires = '', boxes = '';
+    ups.forEach((u, i) => {
+      const y = (H / (ups.length + 1)) * (i + 1) - 24;
+      const w = Math.max(1.5, Math.min(4.5, Math.log10(Math.max(1000, u.num || 1e5)) - 3));
+      wires += `<path d="M 222 ${y+24} C 264 ${y+24}, 264 ${cy}, 301 ${cy}" fill="none" stroke="var(--sky)" stroke-opacity="0.65" stroke-width="${w}" />`;
+      boxes += nodeBox(u, 24, y, false);
+    });
+    dns.forEach((d, i) => {
+      const y = (H / (dns.length + 1)) * (i + 1) - 24;
+      const col = node.status === 'BREACH' ? 'var(--brand)' : 'var(--ok)';
+      wires += `<path d="M 499 ${cy} C 538 ${cy}, 538 ${y+24}, 578 ${y+24}" fill="none" stroke="${col}" stroke-opacity="0.72" stroke-width="2.2" />`;
+      boxes += nodeBox(d, 578, y, false);
+    });
+    boxes += nodeBox(node, 301, cy - 24, true);
+    return `<svg viewBox="0 0 ${W} ${H}" class="w-full h-auto rounded-xl" style="background:var(--code-bg); border:1px solid var(--border);">${wires}${boxes}</svg>`;
+  }
+
+  function highlightSql(code) {
+    return String(code||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+      .replace(/(--[^\n]*)/g,'<span class="sql-com">$1</span>')
+      .replace(/('(?:''|[^'])*')/g,'<span class="sql-str">$1</span>')
+      .replace(/\b(CREATE|OR|REPLACE|TABLE|VIEW|AS|WITH|SELECT|FROM|LEFT|RIGHT|INNER|FULL|JOIN|ON|WHERE|GROUP|BY|PRIMARY|KEY|REFERENCES|NOT|NULL)\b/gi,'<span class="sql-kw">$1</span>')
+      .replace(/\b(SHA256|SUM|COUNT|AVG|MIN|MAX|COALESCE|ROUND|LOWER|DATEDIFF|DATE_TRUNC)\b/gi,'<span class="sql-fn">$1</span>');
+  }
+
+  function renderDetail() {
+    const node = state.nodeMap.get(state.detailId); if (!node) return;
+    const p = getMetadataProfile(node);
+    const inList = state.myList.has(node.id);
+    const stCol = node.status === 'BREACH' ? 'var(--brand)' : node.status === 'DRIFT' ? 'var(--warn)' : 'var(--ok)';
+    const related = Array.from(new Set([...p.dnDirect, ...p.upDirect, ...state.nodes.filter(x => x.id !== node.id && x.universe === node.universe).map(x => x.id)])).slice(0, 3).map(id => state.nodeMap.get(id)).filter(Boolean);
+
+    const runColors = { ok:'var(--ok)', warn:'var(--warn)', drift:'#f59e0b', fail:'var(--brand)' };
+    const runChronicle = `<div class="flex items-center gap-2 flex-wrap">
+      ${p.runs.map((r, i) => `<div class="flex flex-col items-center gap-1 px-2.5 py-1.5 rounded-lg" style="background:var(--surface); border:1px solid var(--border);">
+        <span class="h-2 w-2 rounded-full" style="background:${runColors[r]};"></span>
+        <span class="font-mono text-[9.5px]" style="color:var(--ink-dim);">T-${6-i}d</span>
+      </div>`).join('')}
+    </div>`;
+
+    let tabBody = '';
+    if (state.detailTab === 'cols') {
+      tabBody = `<div class="space-y-2">
+        ${node.columns.map((c, idx) => {
+          const ups = state.columnEdges.filter(e => e.toTable === node.id && e.toCol === c.name);
+          const dns = state.columnEdges.filter(e => e.fromTable === node.id && e.fromCol === c.name);
+          const flowLine = ups.length
+            ? `${ups[0].fromTable}.${ups[0].fromCol} ⟶ [${ups[0].transform}] ⟶ <strong>${c.name}</strong>${dns.length ? ` ⟶ ${dns.length} downstream` : ''}`
+            : `Source origin column${dns.length ? ` ⟶ feeds ${dns.length} downstream field(s)` : ''}`;
+          return `<div class="flex items-start gap-3.5 rounded-xl px-4 py-3" style="background:var(--surface); border:1px solid var(--border);">
+            <span class="font-mono text-sm font-black w-6 shrink-0 pt-0.5" style="color:var(--ink-dim);">${String(idx+1).padStart(2,'0')}</span>
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="font-mono text-[13.5px] font-bold">${c.name}</span>
+                  ${c.isPk ? `<span class="meta-tag sky !py-0 !text-[9.5px]">PK</span>`:''}
+                  ${c.pii==='EXPOSED' ? `<span class="meta-tag brand !py-0 !text-[9.5px]">EXPOSED PII</span>`:''}
+                  ${c.pii==='HASHED' ? `<span class="meta-tag gold !py-0 !text-[9.5px]">SHA-256 VEILED</span>`:''}
+                  ${c.drifted ? `<span class="meta-tag gold !py-0 !text-[9.5px]">DRIFT</span>`:''}
+                </div>
+                <span class="font-mono text-[11px]" style="color:var(--ink-dim);">${c.type}</span>
+              </div>
+              <div class="mt-1 font-mono text-[10.5px]" style="color:var(--ink-muted);">${flowLine}</div>
+              ${(ups.length||dns.length) ? `<div class="mt-2 flex flex-wrap gap-1.5">
+                ${ups.map(u=>`<button class="rounded-md px-2 py-0.5 font-mono text-[10px] border-0 cursor-pointer" data-djump="${u.fromTable}:${u.fromCol}" style="background:var(--surface-hover); color:var(--sky);">← ${u.fromTable}.${u.fromCol}</button>`).join('')}
+                ${dns.map(d=>`<button class="rounded-md px-2 py-0.5 font-mono text-[10px] border-0 cursor-pointer" data-djump="${d.toTable}:${d.toCol}" style="background:var(--surface-hover); color:var(--ok);">→ ${d.toTable}.${d.toCol}</button>`).join('')}
+                <button class="rounded-md px-2 py-0.5 font-mono text-[10px] font-semibold border-0 cursor-pointer ml-auto" data-djump="${node.id}:${c.name}" style="background:rgba(229,9,20,0.22); color:#ff7b82;">Trace →</button>
+              </div>`:''}
+            </div>
+          </div>`;
+        }).join('')}
+      </div>`;
+    } else if (state.detailTab === 'map') {
+      tabBody = `<div class="space-y-2.5">
+        <div class="flex items-center justify-between text-xs" style="color:var(--ink-muted);">
+          <span>Direct Ancestors → <strong>${node.id}</strong> → Direct Sequels (line weight = volume)</span>
+          <button id="det-open-full" class="underline bg-transparent border-0 cursor-pointer text-xs font-semibold" style="color:var(--brand);">Open Full Lineage →</button>
+        </div>
+        ${buildUniverseSvg(node)}
+      </div>`;
+    } else if (state.detailTab === 'sql') {
+      tabBody = `<div class="space-y-2.5">
+        ${node.schemaDiff?.length ? `<div class="rounded-xl p-3 text-xs space-y-1" style="background:rgba(251,191,36,0.12); border:1px solid rgba(251,191,36,0.4);">
+          <div class="font-bold" style="color:var(--warn);">Schema Drift Detected (${node.schemaDiff.length})</div>
+          ${node.schemaDiff.map(d => d.kind==='RENAMED' ? `<div class="font-mono"><span style="color:var(--err);">- ${d.from}</span> → <span style="color:var(--ok);">+ ${d.to}</span></div>` : `<div class="font-mono" style="color:var(--ok);">+ ${d.col} (${d.toType})</div>`).join('')}
+        </div>` : ''}
+        <pre class="studio-scroll m-0 rounded-xl p-4 font-mono text-[11.5px] leading-relaxed whitespace-pre-wrap break-words" style="background:var(--code-bg); border:1px solid var(--border);">${highlightSql(node.sql)}</pre>
+      </div>`;
+    } else {
+      const evs = state.openLineageEvents.filter(ev => [...(ev.inputs||[]), ...(ev.outputs||[])].some(d => shortName(d.name) === node.id));
+      tabBody = evs.length ? evs.map(ev => `<div class="rounded-xl p-3 mb-2" style="background:var(--surface); border:1px solid var(--border);">
+        <div class="flex justify-between font-mono text-xs mb-1.5"><span class="font-bold" style="color:${ev.eventType==='FAIL'?'var(--brand)':'var(--ok)'};">${ev.eventType}</span><span style="color:var(--ink-dim);">${ev.job?.name||''}</span></div>
+        <pre class="studio-scroll m-0 p-2.5 rounded-lg font-mono text-[10.5px] overflow-x-auto" style="background:var(--code-bg); color:var(--ink-muted);">${JSON.stringify(ev,null,2)}</pre>
+      </div>`).join('') : `<div class="rounded-xl p-6 text-center text-xs" style="background:var(--surface); color:var(--ink-dim);">No OpenLineage RunEvents yet.</div>`;
+    }
+
+    document.getElementById('detail-content').innerHTML = `
+      <div class="relative h-[252px] overflow-hidden">
+        ${makeMetadataConstellation(node, true)}
+        <div class="hero-scrim-l"></div>
+        <div class="hero-scrim-b"></div>
+        <div class="absolute inset-0 flex flex-col justify-end p-6 sm:p-8 z-10">
+          <div class="flex items-center gap-2 mb-2 flex-wrap">
+            <span class="flex h-4 w-4 items-center justify-center rounded text-[9px] font-black text-white" style="background:var(--brand);">D</span>
+            <span class="font-mono text-[10.5px] font-bold tracking-widest uppercase" style="color:var(--ink-muted);">${node.universe} · ${node.engine}</span>
+            <span class="rounded px-1.5 py-0.5 font-mono text-[10px] font-bold" style="background:rgba(0,0,0,0.55); color:${stCol};">${node.status}</span>
+          </div>
+          <h2 class="text-2xl sm:text-4xl font-black font-mono tracking-tight m-0">${node.id}</h2>
+          <div class="mt-4 flex flex-wrap items-center gap-2">
+            <button id="det-trace" class="df-btn cta !py-2 !px-4 !text-xs">▶ Explore Lineage</button>
+            <button id="det-col" class="df-btn cta2 !py-2 !px-4 !text-xs">Column Lineage</button>
+            <button id="det-list" class="df-btn cta2 !py-2 !px-3.5 !text-xs">${inList ? '✓ In My List' : '+ My List'}</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="p-6 sm:p-8 space-y-6">
+        <!-- Story of This Data + Netflix Credits Metadata Grid -->
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-6">
+          <div class="md:col-span-7 space-y-3">
+            <div class="text-[11px] font-bold uppercase tracking-wider" style="color:var(--ink-dim);">The Story of This Data</div>
+            <p class="text-sm leading-relaxed m-0" style="color:var(--ink);">${p.story}</p>
+            <p class="text-xs leading-relaxed m-0" style="color:var(--ink-muted);">${node.desc}</p>
+            <div class="pt-1 flex flex-wrap gap-1.5">${p.tags.map(t => `<span class="meta-tag ${t.cls}">${t.label}</span>`).join('')}</div>
+          </div>
+          <div class="md:col-span-5 space-y-2 text-[12px]" style="color:var(--ink-muted);">
+            <div><span style="color:var(--ink-dim);">Origin:</span> ${p.upDirect.length ? p.upDirect.map(id=>`<button class="underline bg-transparent border-0 cursor-pointer font-mono text-xs p-0" style="color:var(--ink);" data-minijump="${id}">${id}</button>`).join('<span style="color:var(--ink-dim);">, </span>') : `<strong style="color:var(--ink);">Primary Source</strong>`}</div>
+            <div><span style="color:var(--ink-dim);">Cast:</span> <span class="font-mono text-[11px]" style="color:var(--ink);">${p.cast.map(c=>c.name).join(', ')}</span></div>
+            <div><span style="color:var(--ink-dim);">Sequels:</span> ${p.dnDirect.length ? p.dnDirect.map(id=>`<button class="underline bg-transparent border-0 cursor-pointer font-mono text-xs p-0" style="color:var(--ink);" data-minijump="${id}">${id}</button>`).join('<span style="color:var(--ink-dim);">, </span>') : `<strong style="color:var(--ink);">Final Mart</strong>`}</div>
+            <div><span style="color:var(--ink-dim);">Join Keys:</span> <span class="font-mono text-[11px]" style="color:var(--sky);">${p.joinKeys.join(', ') || 'None'}</span></div>
+            <div><span style="color:var(--ink-dim);">Impact Cost:</span> <strong style="color:var(--ink);">$${p.totalImpactCost.toFixed(0)}/d</strong> <span style="color:var(--ink-dim);">($${Number(node.cost).toFixed(0)} self)</span></div>
+          </div>
+        </div>
+
+        <!-- 7-Day Run Chronicle -->
+        <div>
+          <div class="text-[11px] font-bold uppercase tracking-wider mb-2" style="color:var(--ink-dim);">7-Day Run Chronicle</div>
+          ${runChronicle}
+        </div>
+
+        <div class="flex items-center gap-5" style="border-bottom:1px solid var(--border);">
+          <button class="nav-link pb-2.5 ${state.detailTab==='cols'?'active':''}" data-dtab="cols">Columns (${node.columns.length})</button>
+          <button class="nav-link pb-2.5 ${state.detailTab==='map'?'active':''}" data-dtab="map">Universe Map</button>
+          <button class="nav-link pb-2.5 ${state.detailTab==='sql'?'active':''}" data-dtab="sql">SQL &amp; Diff</button>
+          <button class="nav-link pb-2.5 ${state.detailTab==='ol'?'active':''}" data-dtab="ol">OpenLineage</button>
+        </div>
+        <div>${tabBody}</div>
+
+        ${related.length ? `<div>
+          <h3 class="text-sm font-bold mb-3 m-0">Connected in ${node.universe} &amp; Beyond</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">${related.map(r => renderCardHtml(r, { grid:true, bridge:getRelationshipBridge(node.id, r.id) })).join('')}</div>
+        </div>` : ''}
+      </div>
+    `;
+
+    const dc = document.getElementById('detail-content');
+    document.getElementById('det-trace').addEventListener('click', () => { closeDetail(); openLineageFor(node.id, 'table'); });
+    document.getElementById('det-col').addEventListener('click', () => { closeDetail(); openLineageFor(node.id, 'column'); });
+    document.getElementById('det-list').addEventListener('click', () => toggleMyList(node.id));
+    const dof = document.getElementById('det-open-full'); if (dof) dof.addEventListener('click', () => { closeDetail(); openLineageFor(node.id, 'table'); });
+    dc.querySelectorAll('[data-dtab]').forEach(b => b.addEventListener('click', () => { state.detailTab = b.dataset.dtab; renderDetail(); }));
+    dc.querySelectorAll('[data-minijump]').forEach(el => el.addEventListener('click', () => openDetail(el.dataset.minijump, state.detailTab)));
+    dc.querySelectorAll('[data-djump]').forEach(b => b.addEventListener('click', () => {
+      const [t, c] = b.dataset.djump.split(':');
+      closeDetail(); setView('column'); state.selectedCol = { table:t, col:c }; state.selectedNodeId = t; renderLineage();
+    }));
+    bindCards(dc);
+  }
+
+  /* =========================================================================
+     7. DEDICATED DATA LINEAGE & COLUMN LINEAGE (Locked Netflix Theme, 2D DAG)
+     ========================================================================= */
+  const CARD_W = 228, COL_GAP = 104, ROW_GAP = 32;
+  const RANK_LABELS = ['Sources', 'Staging & Dims', 'Core Facts', 'Enrichment', 'Marts & ML', 'BI & Consumption'];
+  const stage = document.getElementById('stage'), bandsLayer = document.getElementById('bands-layer'), nodesLayer = document.getElementById('nodes-layer'), wiresSvg = document.getElementById('wires-svg'), lineageView = document.getElementById('view-lineage');
+
+  const getVisCols = n => state.colFilter==='linked' ? n.columns.filter(c=>state.columnEdges.some(e=>(e.fromTable===n.id&&e.fromCol===c.name)||(e.toTable===n.id&&e.toCol===c.name))) : state.colFilter==='risk' ? n.columns.filter(c=>c.pii||c.drifted) : n.columns;
+
+  function computeLayout() {
+    const ranks=new Map(), inDeg=new Map(), adj=new Map();
+    for(const n of state.nodes){ranks.set(n.id,0);inDeg.set(n.id,0);adj.set(n.id,[]);}
+    for(const e of state.edges){if(e.kind==='ER'||!state.nodeMap.has(e.from)||!state.nodeMap.has(e.to))continue;adj.get(e.from).push(e.to);inDeg.set(e.to,inDeg.get(e.to)+1);}
+    const q=[];for(const [id,d] of inDeg)if(!d)q.push(id);
+    while(q.length){const u=q.shift(),ru=ranks.get(u);for(const v of adj.get(u)){if(ranks.get(v)<ru+1)ranks.set(v,ru+1);inDeg.set(v,inDeg.get(v)-1);if(!inDeg.get(v))q.push(v);}}
+    const groups=new Map();for(const n of state.nodes){const r=ranks.get(n.id)||0;if(!groups.has(r))groups.set(r,[]);groups.get(r).push(n);}
+    const sorted=Array.from(groups.keys()).sort((a,b)=>a-b);
+    const getH=n=>state.view==='table'?76:58+Math.max(1,getVisCols(n).length)*29+10;
+    let maxH=0;const cH=new Map();
+    for(const r of sorted){const l=groups.get(r),h=l.reduce((a,n)=>a+getH(n),0)+Math.max(0,l.length-1)*ROW_GAP;cH.set(r,h);maxH=Math.max(maxH,h);}
+    state.rankGroups=[];
+    sorted.forEach((r,ci)=>{const l=groups.get(r),cx=48+ci*(CARD_W+COL_GAP);let y=68+(maxH-cH.get(r))/2;for(const n of l){n.x=cx;n.y=y;n.h=getH(n);y+=n.h+ROW_GAP;}state.rankGroups.push({label:RANK_LABELS[ci]||`Layer ${ci+1}`,x:cx-16,y:48,w:CARD_W+32,h:Math.max(maxH,120)+40});});
+  }
+  function traceTbl(id){const ns=new Set([id]),es=new Set();const u=[id];while(u.length){const c=u.shift();for(const e of state.edges)if(e.to===c){es.add(`${e.from}->${e.to}`);if(!ns.has(e.from)){ns.add(e.from);u.push(e.from);}}}const d=[id];while(d.length){const c=d.shift();for(const e of state.edges)if(e.from===c){es.add(`${e.from}->${e.to}`);if(!ns.has(e.to)){ns.add(e.to);d.push(e.to);}}}return{ns,es};}
+  function traceCol(t,c){const ns=new Set([t]),cs=new Set([`${t}.${c}`]),ce=new Set();const u=[{t,c}];while(u.length){const x=u.shift();for(const e of state.columnEdges)if(e.toTable===x.t&&e.toCol===x.c){ce.add(`${e.fromTable}.${e.fromCol}->${e.toTable}.${e.toCol}`);ns.add(e.fromTable);const k=`${e.fromTable}.${e.fromCol}`;if(!cs.has(k)){cs.add(k);u.push({t:e.fromTable,c:e.fromCol});}}}const d=[{t,c}];while(d.length){const x=d.shift();for(const e of state.columnEdges)if(e.fromTable===x.t&&e.fromCol===x.c){ce.add(`${e.fromTable}.${e.fromCol}->${e.toTable}.${e.toCol}`);ns.add(e.toTable);const k=`${e.toTable}.${e.toCol}`;if(!cs.has(k)){cs.add(k);d.push({t:e.toTable,c:e.toCol});}}}return{ns,cs,ce};}
+  const applyT=()=>{stage.style.transform=`translate(${state.panX}px,${state.panY}px) scale(${state.zoom})`;document.getElementById('zoom-readout').textContent=`${Math.round(state.zoom*100)}%`;};
+  function fitToScreen(){if(!state.rankGroups.length)return;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const g of state.rankGroups){x0=Math.min(x0,g.x);y0=Math.min(y0,g.y-28);x1=Math.max(x1,g.x+g.w);y1=Math.max(y1,g.y+g.h);}const vw=lineageView.clientWidth||window.innerWidth,vh=lineageView.clientHeight||window.innerHeight-60,s=Math.max(0.42,Math.min(1.06,Math.min((vw-88)/Math.max(1,x1-x0),(vh-124)/Math.max(1,y1-y0))));state.zoom=s;state.panX=(vw-(x1-x0)*s)/2-x0*s;state.panY=(vh-52-(y1-y0)*s)/2-y0*s;applyT();}
+
+  function renderLineage(){
+    if(state.view!=='table'&&state.view!=='column')return;
+    computeLayout();
+    const cb=document.getElementById('col-filter-box');cb.classList.toggle('hidden',state.view!=='column');cb.classList.toggle('flex',state.view==='column');
+    cb.querySelectorAll('[data-cfilter]').forEach(b=>b.style.background=b.dataset.cfilter===state.colFilter?'var(--brand-soft)':'transparent');
+    const tc=document.getElementById('trace-chip');
+    if(state.selectedCol){tc.classList.remove('hidden');tc.classList.add('flex');document.getElementById('trace-chip-text').textContent=`${state.selectedCol.table}.${state.selectedCol.col}`;}
+    else if(state.selectedNodeId){tc.classList.remove('hidden');tc.classList.add('flex');document.getElementById('trace-chip-text').textContent=state.selectedNodeId;}
+    else{tc.classList.add('hidden');tc.classList.remove('flex');}
+
+    bandsLayer.innerHTML=state.rankGroups.map(g=>`<div class="rank-band" style="left:${g.x}px;top:${g.y}px;width:${g.w}px;height:${g.h}px;"><span class="rank-label">${g.label}</span></div>`).join('');
+    const ct=(state.view==='column'&&state.selectedCol)?traceCol(state.selectedCol.table,state.selectedCol.col):null;
+    const tt=(!ct&&state.selectedNodeId)?traceTbl(state.selectedNodeId):null;
+
+    nodesLayer.innerHTML=state.nodes.map(n=>{
+      const th=ENGINE_THEME[n.engine]||ENGINE_THEME.SQL;
+      const topC=state.overlay==='sla'?(n.status==='BREACH'?'var(--brand)':n.status==='DRIFT'||n.status==='AT_RISK'?'var(--warn)':'var(--ok)'):state.overlay==='pii'?(n.columns.some(c=>c.pii==='EXPOSED')?'var(--brand)':n.columns.some(c=>c.pii==='HASHED')?'var(--warn)':'var(--ok)'):state.overlay==='cost'?(n.cost>=80?'var(--brand)':n.cost>=45?'var(--warn)':'var(--ok)'):th.accent;
+      const dim=ct?!ct.ns.has(n.id):(tt?!tt.ns.has(n.id):false);
+      const ch=state.view==='column'?`<div class="py-1">${getVisCols(n).map(c=>{
+        const isA=state.selectedCol&&state.selectedCol.table===n.id&&state.selectedCol.col===c.name, isT=ct&&ct.cs.has(`${n.id}.${c.name}`);
+        const hI=state.columnEdges.some(e=>e.toTable===n.id&&e.toCol===c.name), hO=state.columnEdges.some(e=>e.fromTable===n.id&&e.fromCol===c.name);
+        const dot=c.pii==='EXPOSED'?'<span class="h-1.5 w-1.5 rounded-full" style="background:var(--brand);"></span>':c.pii==='HASHED'||c.drifted?'<span class="h-1.5 w-1.5 rounded-full" style="background:var(--warn);"></span>':'';
+        return `<div class="col-row ${isA?'active':isT?'traced':''} ${ct&&!isT?'dimmed':''}" data-t="${n.id}" data-c="${c.name}">${hI?'<span class="col-port left"></span>':''}<div class="flex items-center gap-1.5 min-w-0"><span class="truncate">${c.name}</span>${dot}</div><span class="text-[10px]" style="color:var(--ink-dim);">${c.type.replace(/\(.*\)/,'')}</span>${hO?'<span class="col-port right"></span>':''}</div>`;
+      }).join('')}</div>`:'';
+      return `<div class="node-card ${state.view==='column'?'expanded':''} ${state.selectedNodeId===n.id?'selected':''} ${ct&&ct.ns.has(n.id)&&state.selectedNodeId!==n.id?'in-trace':''} ${dim?'dimmed':''}" data-n="${n.id}" style="left:${n.x}px;top:${n.y}px;width:${CARD_W}px;border-top:2.5px solid ${topC};"><div class="node-head"><div class="flex justify-between font-mono text-[9.5px] font-bold"><span style="color:${topC};">${n.engine}</span><span style="color:var(--ink-dim);">${n.universe}</span></div><div class="font-mono text-[12.5px] font-bold truncate">${n.id}</div><div class="font-mono text-[10px] flex justify-between" style="color:var(--ink-dim);"><span>${n.rows}</span><span>$${Number(n.cost).toFixed(0)}/d</span></div></div>${ch}</div>`;
+    }).join('');
+
+    nodesLayer.querySelectorAll('.node-card').forEach(el=>{
+      el.addEventListener('click',e=>{if(e.target.closest('.col-row'))return;e.stopPropagation();state.selectedCol=null;state.selectedNodeId=el.dataset.n;renderLineage();});
+      el.addEventListener('dblclick',e=>{e.stopPropagation();openDetail(el.dataset.n);});
+    });
+    nodesLayer.querySelectorAll('.col-row').forEach(el=>el.addEventListener('click',e=>{
+      e.stopPropagation();const t=el.dataset.t,c=el.dataset.c;
+      state.selectedCol=(state.selectedCol&&state.selectedCol.table===t&&state.selectedCol.col===c)?null:{table:t,col:c};
+      state.selectedNodeId=t;renderLineage();
+    }));
+
+    requestAnimationFrame(()=>{
+      let p='',l='';
+      if(state.view==='table'){
+        for(const e of state.edges){
+          const a=state.nodeMap.get(e.from),b=state.nodeMap.get(e.to);if(!a||!b)continue;
+          const same=Math.abs(a.x-b.x)<10,x1=a.x+CARD_W,y1=a.y+38,x2=same?b.x+CARD_W:b.x,y2=b.y+38;
+          const d=same?`M ${x1} ${y1} C ${x1+32} ${y1}, ${x2+32} ${y2}, ${x2} ${y2}`:`M ${x1} ${y1} C ${x1+Math.max(46,Math.abs(x2-x1)*0.48)} ${y1}, ${x2-Math.max(46,Math.abs(x2-x1)*0.48)} ${y2}, ${x2} ${y2}`;
+          const act=tt&&tt.es.has(`${e.from}->${e.to}`),dim=tt&&!act,w=Math.max(1.4,Math.min(3.4,Math.log10(Math.max(1000,a.num||1e5))-3.4));
+          p+=`<path class="wire-path ${dim?'dimmed':act?'active':''}" d="${d}" style="stroke-width:${act?Math.max(2.6,w):w}px;" />`;
+        }
+      } else {
+        const rp=new Map();nodesLayer.querySelectorAll('.node-card').forEach(cEl=>{const tid=cEl.dataset.n,n=state.nodeMap.get(tid);cEl.querySelectorAll('.col-row').forEach(rEl=>rp.set(`${tid}.${rEl.dataset.c}`,{lx:n.x,rx:n.x+CARD_W,y:n.y+rEl.offsetTop+rEl.offsetHeight/2}));});
+        for(const ce of state.columnEdges){
+          const pa=rp.get(`${ce.fromTable}.${ce.fromCol}`),pb=rp.get(`${ce.toTable}.${ce.toCol}`);if(!pa||!pb)continue;
+          const act=ct&&ct.ce.has(`${ce.fromTable}.${ce.fromCol}->${ce.toTable}.${ce.toCol}`),dim=ct&&!act,same=Math.abs(pa.lx-pb.lx)<10;
+          const d=same?`M ${pa.rx} ${pa.y} C ${pa.rx+34} ${pa.y}, ${pb.rx+34} ${pb.y}, ${pb.rx} ${pb.y}`:`M ${pa.rx} ${pa.y} C ${pa.rx+Math.max(44,Math.abs(pb.lx-pa.rx)*0.5)} ${pa.y}, ${pb.lx-Math.max(44,Math.abs(pb.lx-pa.rx)*0.5)} ${pb.y}, ${pb.lx} ${pb.y}`;
+          p+=`<path class="wire-path ${dim?'dimmed':act?'active':(state.overlay==='pii'&&ce.transform==='HASH'?'warn':'')}" d="${d}" ${!act&&!ct?'stroke-opacity="0.62"':''}/>`;
+          if(act&&ce.transform&&ce.transform!=='DIRECT'){const tx=ce.transform==='HASH'?'SHA256':ce.transform,tw=tx.length*6.5+12,mx=same?pa.rx+26:(pa.rx+pb.lx)/2,my=(pa.y+pb.y)/2;l+=`<g><rect class="wire-label-bg" x="${mx-tw/2}" y="${my-8.5}" width="${tw}" height="17" rx="5"/><text class="wire-label-text" x="${mx}" y="${my+0.5}">${tx}</text></g>`;}
+        }
+      }
+      wiresSvg.innerHTML=p+l;
+    });
+  }
+
+  let drag=false,sx=0,sy=0,px0=0,py0=0,mv=false;
+  lineageView.addEventListener('pointerdown',e=>{if(e.target.closest('.node-card')||e.target.closest('button')||e.target.closest('select'))return;drag=true;mv=false;sx=e.clientX;sy=e.clientY;px0=state.panX;py0=state.panY;lineageView.setPointerCapture(e.pointerId);});
+  lineageView.addEventListener('pointermove',e=>{if(!drag)return;if(Math.abs(e.clientX-sx)+Math.abs(e.clientY-sy)>3)mv=true;state.panX=px0+(e.clientX-sx);state.panY=py0+(e.clientY-sy);applyT();});
+  lineageView.addEventListener('pointerup',()=>{if(drag&&!mv){state.selectedCol=null;state.selectedNodeId=null;renderLineage();}drag=false;});
+  lineageView.addEventListener('wheel',e=>{e.preventDefault();const r=lineageView.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top,nz=Math.max(0.35,Math.min(2.2,state.zoom*(e.deltaY>0?0.9:1.11))),rt=nz/state.zoom;state.panX=mx-(mx-state.panX)*rt;state.panY=my-(my-state.panY)*rt;state.zoom=nz;applyT();},{passive:false});
+  document.getElementById('zoom-in').addEventListener('click',()=>{state.zoom=Math.min(2.2,state.zoom*1.18);applyT();});
+  document.getElementById('zoom-out').addEventListener('click',()=>{state.zoom=Math.max(0.35,state.zoom*0.84);applyT();});
+  document.getElementById('zoom-fit').addEventListener('click',fitToScreen);
+
+  /* =========================================================================
+     8. SQL & OPENLINEAGE INGESTION + NAV + SEARCH + THEME
+     ========================================================================= */
+  function applyParsedSql(txt, merge=false) {
+    const res=parseSqlScript(txt);
+    if(!merge){state.nodes=[];state.nodeMap.clear();state.edges=[];state.columnEdges=[];state.rawSql=txt;}else state.rawSql+='\n\n'+txt;
+    const diffs=[];
+    for(const pt of res.tables){
+      const ex=state.nodeMap.get(pt.id);
+      if(ex){const d=computeSchemaDiff(ex.columns,pt.columns);Object.assign(ex,{columns:pt.columns,sql:pt.sql,engine:pt.engine,tier:pt.tier,owner:pt.owner,universe:pt.universe,grain:pt.grain,cost:pt.cost,desc:pt.desc});if(d.length){ex.schemaDiff=d;ex.status='DRIFT';diffs.push({t:pt.id,d});}}
+      else{const sm=SEED_METRICS[pt.id]||{rows:'1.2M',num:1.2e6,fresh:4,sla:parseInt(pt.sla,10)||30,match:97,spark:[1,1.05,1.08,1.1,1.15,1.18,1.2],runs:['ok','ok','ok','ok','ok','ok','ok']};state.nodes.push({...pt,...sm,slaTarget:sm.sla,status:'HEALTHY',schemaDiff:[]});state.nodeMap.set(pt.id,state.nodes.at(-1));}
+    }
+    const eS=new Set(state.edges.map(e=>`${e.from}->${e.to}`));for(const e of res.edges)if(state.nodeMap.has(e.from)&&state.nodeMap.has(e.to)&&!eS.has(`${e.from}->${e.to}`)){state.edges.push(e);eS.add(`${e.from}->${e.to}`);}
+    const rep=new Set(res.tables.map(t=>t.id));if(merge)state.columnEdges=state.columnEdges.filter(c=>!rep.has(c.toTable));
+    const cS=new Set(state.columnEdges.map(c=>`${c.fromTable}.${c.fromCol}->${c.toTable}.${c.toCol}`));for(const c of res.columnEdges){const k=`${c.fromTable}.${c.fromCol}->${c.toTable}.${c.toCol}`;if(!cS.has(k)){state.columnEdges.push(c);cS.add(k);}}
+    refresh();return{res,diffs};
+  }
+  function ingestOL(raw, src='manual'){
+    let evs=[];try{const p=typeof raw==='string'?JSON.parse(raw.trim()):raw;evs=Array.isArray(p)?p:[p];}catch{String(raw||'').split(/\r?\n/).filter(Boolean).forEach(l=>{try{evs.push(JSON.parse(l));}catch{}});}
+    let cnt=0;const diffs=[];
+    for(const ev of evs){
+      if(!ev||typeof ev!=='object')continue;const et=String(ev.eventType||'COMPLETE').toUpperCase();
+      const ensure=(ds,isOut)=>{const id=shortName(ds.name||'ds');let n=state.nodeMap.get(id);if(!n){n={id,fullName:ds.name,tier:'Z3',engine:'SQL',owner:'growth-data',universe:'Executive Intelligence',grain:'Tabular',sla:'30m',slaTarget:30,fresh:2,cost:26,match:96,rows:'4.8M',num:4.8e6,spark:[4,4.2,4.1,4.4,4.5,4.7,4.8],runs:['ok','ok','ok','ok','ok','ok','ok'],desc:`Discovered via OpenLineage ${ev.job?.name||''}`,sql:ev.job?.facets?.sql?.query||'',columns:[],status:'HEALTHY',schemaDiff:[]};state.nodes.push(n);state.nodeMap.set(id,n);}const fl=ds.facets?.schema?.fields;if(Array.isArray(fl)&&fl.length){const inc=fl.map(f=>({name:normId(f.name),type:String(f.type||'STRING').toUpperCase(),pii:PII_RE.test(f.name)?'EXPOSED':null}));if(n.columns.length){const d=computeSchemaDiff(n.columns,inc);if(d.length){n.schemaDiff=d;n.status='DRIFT';diffs.push({t:id,d});}}n.columns=inc;}if(isOut&&et==='FAIL')n.status='BREACH';return n;};
+      const ins=(ev.inputs||[]).map(d=>ensure(d,false)),outs=(ev.outputs||[]).map(d=>ensure(d,true));
+      for(const a of ins)for(const b of outs)if(a.id!==b.id&&!state.edges.some(e=>e.from===a.id&&e.to===b.id))state.edges.push({from:a.id,to:b.id,kind:'FLOW',cardinality:''});
+      if(et==='FAIL'){const q=outs.map(x=>x.id),vis=new Set(q);while(q.length){const u=q.shift();for(const e of state.edges)if(e.from===u&&!vis.has(e.to)){vis.add(e.to);const tn=state.nodeMap.get(e.to);if(tn)tn.status='AT_RISK';q.push(e.to);}}}
+      state.openLineageEvents.unshift({...ev,_source:src});cnt++;
+    }
+    refresh();renderOlLog();return{cnt,diffs};
+  }
+
+  function setView(v){state.view=v;document.querySelectorAll('.nav-link[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===v));const isL=v==='table'||v==='column';document.getElementById('view-home').classList.toggle('hidden',isL);lineageView.classList.toggle('hidden',!isL);refresh();if(isL)requestAnimationFrame(fitToScreen);}
+  function openLineageFor(id,mode='table'){state.selectedNodeId=id;state.selectedCol=null;state.recentId=id;setView(mode);}
+  function refresh(){if(state.view==='home'||state.view==='mylist')renderHome();else renderLineage();}
+
+  document.querySelectorAll('.nav-link[data-view]').forEach(b=>b.addEventListener('click',()=>setView(b.dataset.view)));
+  document.getElementById('brand-home').addEventListener('click',()=>{state.genre='all';setView('home');});
+  document.querySelectorAll('[data-genre]').forEach(b=>b.addEventListener('click',()=>{state.genre=b.dataset.genre;document.querySelectorAll('[data-genre]').forEach(x=>x.classList.toggle('active',x===b));renderHome();}));
+  document.getElementById('trace-chip-clear').addEventListener('click',()=>{state.selectedCol=null;state.selectedNodeId=null;renderLineage();});
+  document.getElementById('trace-chip-info').addEventListener('click',()=>{if(state.selectedNodeId)openDetail(state.selectedNodeId);});
+  document.querySelectorAll('[data-cfilter]').forEach(b=>b.addEventListener('click',()=>{state.colFilter=b.dataset.cfilter;renderLineage();}));
+  document.getElementById('overlay-select').addEventListener('change',e=>{state.overlay=e.target.value;renderLineage();});
+  document.getElementById('detail-close').addEventListener('click',closeDetail);
+  document.getElementById('detail-modal').addEventListener('click',e=>{if(e.target.id==='detail-modal')closeDetail();});
+
+  // Workbench
+  const wb=document.getElementById('wb-modal');const openWb=()=>{wb.classList.remove('hidden');wb.classList.add('flex');};const closeWb=()=>{wb.classList.add('hidden');wb.classList.remove('flex');};
+  document.getElementById('btn-workbench').addEventListener('click',openWb);document.getElementById('wb-close').addEventListener('click',closeWb);wb.addEventListener('click',e=>{if(e.target===wb)closeWb();});
+  document.querySelectorAll('[data-wtab]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('[data-wtab]').forEach(x=>x.classList.toggle('active',x===b));['sql','ol','live'].forEach(k=>document.getElementById(`wtab-${k}`).classList.toggle('hidden',k!==b.dataset.wtab));}));
+  const sqlEd=document.getElementById('sql-editor');sqlEd.value=DATAFLIX_SQL;
+  function renderSqlDiag(res){document.getElementById('sql-summary').textContent=`${res.tables.length} assets · ${res.edges.length} edges · ${res.columnEdges.length} col links`;document.getElementById('sql-diag-list').innerHTML=res.tables.map(t=>`<div class="rounded-lg p-2" style="background:var(--surface);border:1px solid var(--border);"><div class="flex justify-between font-mono"><span class="font-bold">${t.id}</span><span style="color:var(--ink-dim);">${t.universe}</span></div><div class="text-[10px] font-mono mt-0.5" style="color:var(--ink-muted);">${t.engine} · ${t.grain} · ${t.columns.length}c</div></div>`).join('');}
+  document.getElementById('sql-preset').addEventListener('change',e=>{sqlEd.value=PRESET_SQL[e.target.value]||'';document.getElementById('sql-merge').checked=e.target.value!=='dataflix';renderSqlDiag(parseSqlScript(sqlEd.value));});
+  document.getElementById('sql-file').addEventListener('change',e=>{const f=e.target.files?.[0];if(!f)return;const r=new FileReader();r.onload=()=>{sqlEd.value=String(r.result||'');renderSqlDiag(parseSqlScript(sqlEd.value));};r.readAsText(f);});
+  document.getElementById('btn-sql-apply').addEventListener('click',()=>{const{res,diffs}=applyParsedSql(sqlEd.value,document.getElementById('sql-merge').checked);renderSqlDiag(res);closeWb();showToast(diffs.length?`Schema drift detected on ${diffs[0].t}`:`Rebuilt ${res.tables.length} metadata profiles`,diffs.length?'var(--warn)':'var(--ok)');});
+  document.getElementById('scen-healthy').addEventListener('click',()=>{applyParsedSql(DATAFLIX_SQL,false);state.spotlightId='fct_watch_sessions';closeWb();setView('home');showToast('Healthy catalog restored');});
+  document.getElementById('scen-drift').addEventListener('click',()=>{applyParsedSql(DATAFLIX_SQL,false);applyParsedSql(PRESET_SQL.drift,true);state.spotlightId='watch_events';closeWb();openDetail('watch_events','sql');showToast('T-4d Drift: watch_ms → duration_sec','var(--warn)');});
+  document.getElementById('scen-sla').addEventListener('click',()=>{applyParsedSql(DATAFLIX_SQL,false);ingestOL({eventType:'FAIL',job:{name:'sql.fct_watch_sessions'},inputs:[{name:'silver.stg_watch_events'}],outputs:[{name:'silver.fct_watch_sessions'}]},'scenario');state.spotlightId='fct_watch_sessions';state.overlay='sla';document.getElementById('overlay-select').value='sla';closeWb();openLineageFor('fct_watch_sessions','table');showToast('SLA breach cascaded downstream','var(--brand)');});
+  document.getElementById('scen-pii').addEventListener('click',()=>{applyParsedSql(DATAFLIX_SQL,false);state.overlay='pii';document.getElementById('overlay-select').value='pii';closeWb();setView('column');state.selectedCol={table:'users',col:'email'};state.selectedNodeId='dim_users';renderLineage();showToast('PII Trace: users.email → SHA256 → dim_users.email_hash','var(--warn)');});
+
+  const olEd=document.getElementById('ol-editor');
+  const OLS={ok:JSON.stringify({eventType:'COMPLETE',job:{name:'dbt.mart_retention_pulse'},inputs:[{name:'gold.ml_churn_features'}],outputs:[{name:'gold.mart_retention_pulse',facets:{schema:{fields:[{name:'user_id',type:'BIGINT'},{name:'mrr_usd',type:'DECIMAL'}]}}}]},null,2),fail:JSON.stringify({eventType:'FAIL',job:{name:'sql.fct_watch_sessions'},inputs:[{name:'silver.stg_watch_events'}],outputs:[{name:'silver.fct_watch_sessions'}]},null,2),drift:JSON.stringify({eventType:'COMPLETE',job:{name:'kafka.watch_events_v2'},inputs:[],outputs:[{name:'raw.watch_events',facets:{schema:{fields:[{name:'event_id',type:'UUID'},{name:'user_id',type:'BIGINT'},{name:'duration_sec',type:'DECIMAL'}]}}}]},null,2)};
+  olEd.value=OLS.ok;
+  document.getElementById('ol-sample-ok').addEventListener('click',()=>olEd.value=OLS.ok);
+  document.getElementById('ol-sample-fail').addEventListener('click',()=>olEd.value=OLS.fail);
+  document.getElementById('ol-sample-drift').addEventListener('click',()=>olEd.value=OLS.drift);
+  document.getElementById('btn-ol-ingest').addEventListener('click',()=>{const r=ingestOL(olEd.value,'manual');document.getElementById('ol-summary').textContent=`Ingested ${r.cnt} · ${r.diffs.length} drift`;showToast(`Ingested ${r.cnt} RunEvent(s)`,r.diffs.length?'var(--warn)':'var(--ok)');});
+  function renderOlLog(){document.getElementById('ol-count').textContent=`${state.openLineageEvents.length} events`;document.getElementById('ol-log').innerHTML=state.openLineageEvents.map(ev=>`<div class="rounded-lg p-2" style="background:var(--surface);border:1px solid var(--border);"><div class="flex justify-between font-mono text-[10.5px]"><span class="font-bold" style="color:${ev.eventType==='FAIL'?'var(--brand)':'var(--ok)'};">${ev.eventType}</span><span class="truncate" style="color:var(--ink-muted);">${ev.job?.name||''}</span></div></div>`).join('');}
+  const dl=(fn,t,m)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:m}));a.download=fn;a.click();};
+  document.getElementById('btn-export-sql').addEventListener('click',()=>dl('dataflix.sql',state.rawSql,'text/sql'));
+  document.getElementById('btn-export-ol').addEventListener('click',()=>dl('dataflix_ol.jsonl',state.nodes.map(n=>JSON.stringify({eventType:n.status==='BREACH'?'FAIL':'COMPLETE',job:{name:n.id},outputs:[{name:n.id}]})).join('\n'),'application/x-ndjson'));
+  document.getElementById('btn-conn-go').addEventListener('click',async()=>{const u=document.getElementById('conn-url').value.trim(),m=document.getElementById('conn-mode').value,lg=document.getElementById('conn-log'),bg=document.getElementById('conn-badge');if(!u){lg.textContent='Enter a valid URL.';return;}if(m==='sse'){const es=new EventSource(u);state.sse=es;bg.textContent='Connecting';es.onopen=()=>{bg.textContent='Live';lg.textContent=`Streaming ${u}`;};es.onmessage=x=>ingestOL(x.data,'sse');es.onerror=()=>{bg.textContent='Error';lg.textContent='Stream unreachable / CORS blocked.';};}else{try{const r=await fetch(u);if(!r.ok)throw new Error(r.status);const o=ingestOL(await r.text(),'http');bg.textContent=`+${o.cnt}`;lg.textContent=`Ingested ${o.cnt} event(s).`;}catch(e){bg.textContent='Error';lg.textContent=`Fetch failed: ${e.message}`;}}});
+
+  // Search
+  const sM=document.getElementById('search-modal'),sI=document.getElementById('search-input');
+  const openS=()=>{sM.classList.remove('hidden');sM.classList.add('flex');sI.value='';renS('');setTimeout(()=>sI.focus(),20);};
+  const closeS=()=>{sM.classList.add('hidden');sM.classList.remove('flex');};
+  function renS(q){const qry=q.trim().toLowerCase(),hits=[];for(const n of state.nodes){if(!qry||`${n.id} ${n.universe} ${n.engine} ${n.owner} ${n.grain} ${n.desc}`.toLowerCase().includes(qry))hits.push({k:'t',t:n.id,lbl:n.id,sub:`${n.universe} · ${n.engine} · ${n.rows}`,tag:n.tier});for(const c of n.columns)if(qry&&(c.name.includes(qry)||(qry==='pii'&&c.pii)))hits.push({k:'c',t:n.id,c:c.name,lbl:`${n.id}.${c.name}`,sub:`${c.type}${c.pii?' · '+c.pii:''}`,tag:'COL'});}const el=document.getElementById('search-results');el.innerHTML=hits.slice(0,22).map((h,i)=>`<button class="w-full flex items-center justify-between rounded-xl px-3 py-2.5 text-left border-0 cursor-pointer bg-transparent" style="color:var(--ink);" data-si="${i}"><div><div class="font-mono text-xs font-bold">${h.lbl}</div><div class="text-[11px] truncate" style="color:var(--ink-dim);">${h.sub}</div></div><span class="font-mono text-[10px] px-1.5 py-0.5 rounded" style="background:var(--surface-hover);color:var(--ink-muted);">${h.tag}</span></button>`).join('')||`<div class="p-4 text-center text-xs" style="color:var(--ink-dim);">No matches</div>`;el.querySelectorAll('[data-si]').forEach(b=>{b.addEventListener('mouseenter',()=>b.style.background='var(--surface-hover)');b.addEventListener('mouseleave',()=>b.style.background='transparent');b.addEventListener('click',()=>{const h=hits[+b.dataset.si];closeS();if(h.k==='c'){setView('column');state.selectedCol={table:h.t,col:h.c};state.selectedNodeId=h.t;renderLineage();}else openDetail(h.t);});});}
+  sI.addEventListener('input',e=>renS(e.target.value));sM.addEventListener('click',e=>{if(e.target===sM)closeS();});document.getElementById('btn-search').addEventListener('click',openS);
+
+  function showToast(msg,col='var(--ok)'){const t=document.getElementById('toast');document.getElementById('toast-msg').textContent=msg;document.getElementById('toast-dot').style.background=col;t.classList.remove('hidden');t.classList.add('flex');clearTimeout(showToast._i);showToast._i=setTimeout(()=>{t.classList.add('hidden');t.classList.remove('flex');},2800);}
+  function setTheme(t){state.theme=t==='light'?'light':'dark';document.getElementById('app').setAttribute('data-theme',state.theme);document.getElementById('icon-sun').classList.toggle('hidden',state.theme==='light');document.getElementById('icon-moon').classList.toggle('hidden',state.theme==='dark');}
+  document.getElementById('btn-theme').addEventListener('click',()=>setTheme(state.theme==='dark'?'light':'dark'));
+  window.addEventListener('themechange',()=>setTheme(document.documentElement.classList.contains('light')?'light':'dark'));
+  window.addEventListener('resize',()=>{if(state.view==='table'||state.view==='column')fitToScreen();});
+  window.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();sM.classList.contains('hidden')?openS():closeS();}else if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='e'){e.preventDefault();wb.classList.contains('hidden')?openWb():closeWb();}else if(e.key==='Escape'){if(!sM.classList.contains('hidden'))closeS();else if(!wb.classList.contains('hidden'))closeWb();else if(state.detailId)closeDetail();}});
+
+  // Boot
+  if(document.documentElement.classList.contains('light'))setTheme('light');
+  const boot=applyParsedSql(DATAFLIX_SQL,false);
+  renderSqlDiag(boot.res);
+  state.openLineageEvents=[{eventType:'COMPLETE',job:{name:'dbt.dim_users'},inputs:[{name:'raw.users'},{name:'raw.subscriptions'}],outputs:[{name:'silver.dim_users'}]},{eventType:'COMPLETE',job:{name:'sql.fct_watch_sessions'},inputs:[{name:'silver.stg_watch_events'}],outputs:[{name:'silver.fct_watch_sessions'}]}];
+  renderOlLog();
+  renderHome();
+})();
+</script>
+</body>
+</html>

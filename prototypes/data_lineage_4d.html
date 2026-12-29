@@ -1,0 +1,2297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dataflix Lineage — Data &amp; Column Lineage Workbench</title>
+  <meta name="description" content="Clean left-to-right data lineage and column-level lineage workbench powered by a live client-side SQL parser and OpenLineage 1.0+ stream engine." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230ea5e9' stroke-width='2.2'%3E%3Crect x='3' y='4' width='6' height='16' rx='1.5'/%3E%3Crect x='15' y='4' width='6' height='7' rx='1.5'/%3E%3Crect x='15' y='13' width='6' height='7' rx='1.5'/%3E%3Cpath d='M9 8h6M9 16h6'/%3E%3C/svg%3E" />
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    /* Scoped studio tokens (light/dark toggle + host theme sync) */
+    #app[data-theme="dark"] {
+      --bg: #0b0f17;
+      --bg-dots: rgba(148, 163, 184, 0.08);
+      --band-bg: rgba(15, 23, 42, 0.42);
+      --band-border: rgba(148, 163, 184, 0.09);
+      --surface: #111827;
+      --surface-elev: #151e30;
+      --surface-glass: rgba(13, 18, 30, 0.86);
+      --surface-hover: #1b2538;
+      --border: rgba(148, 163, 184, 0.14);
+      --border-strong: rgba(148, 163, 184, 0.28);
+      --ink: #f1f5f9;
+      --ink-muted: #94a3b8;
+      --ink-dim: #64748b;
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.13);
+      --accent-line: rgba(56, 189, 248, 0.55);
+      --ok: #34d399;
+      --warn: #fbbf24;
+      --err: #fb7185;
+      --wire: rgba(148, 163, 184, 0.34);
+      --wire-dim: rgba(148, 163, 184, 0.09);
+      --card-shadow: 0 6px 20px rgba(0, 0, 0, 0.36), 0 1px 0 rgba(255, 255, 255, 0.04) inset;
+      --card-shadow-active: 0 14px 36px rgba(0, 0, 0, 0.52), 0 0 0 1.5px var(--accent);
+      --code-bg: #0a0e17;
+      --scroll-thumb: rgba(148, 163, 184, 0.22);
+    }
+
+    #app[data-theme="light"] {
+      --bg: #f6f8fb;
+      --bg-dots: rgba(15, 23, 42, 0.055);
+      --band-bg: rgba(241, 245, 249, 0.72);
+      --band-border: rgba(15, 23, 42, 0.06);
+      --surface: #ffffff;
+      --surface-elev: #ffffff;
+      --surface-glass: rgba(255, 255, 255, 0.88);
+      --surface-hover: #f1f5f9;
+      --border: rgba(15, 23, 42, 0.09);
+      --border-strong: rgba(15, 23, 42, 0.18);
+      --ink: #0f172a;
+      --ink-muted: #475569;
+      --ink-dim: #64748b;
+      --accent: #0284c7;
+      --accent-soft: rgba(2, 132, 199, 0.10);
+      --accent-line: rgba(2, 132, 199, 0.45);
+      --ok: #059669;
+      --warn: #d97706;
+      --err: #e11d48;
+      --wire: rgba(100, 116, 139, 0.36);
+      --wire-dim: rgba(100, 116, 139, 0.10);
+      --card-shadow: 0 2px 8px rgba(15, 23, 42, 0.05), 0 8px 22px rgba(15, 23, 42, 0.04);
+      --card-shadow-active: 0 10px 28px rgba(2, 132, 199, 0.16), 0 0 0 1.5px var(--accent);
+      --code-bg: #f1f5f9;
+      --scroll-thumb: rgba(100, 116, 139, 0.28);
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+    }
+
+    #app {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      background-color: var(--bg);
+      color: var(--ink);
+      overflow: hidden;
+      transition: background-color 0.22s ease, color 0.18s ease;
+    }
+
+    /* Clean architectural dot-grid canvas */
+    #viewport {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      overflow: hidden;
+      cursor: grab;
+      touch-action: none;
+      background-image: radial-gradient(var(--bg-dots) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+    #viewport:active { cursor: grabbing; }
+
+    #stage {
+      position: absolute;
+      left: 0;
+      top: 0;
+      transform-origin: 0 0;
+      will-change: transform;
+    }
+
+    #wires-svg {
+      position: absolute;
+      left: 0;
+      top: 0;
+      overflow: visible;
+      pointer-events: none;
+    }
+
+    .rank-band {
+      position: absolute;
+      border-radius: 16px;
+      background: var(--band-bg);
+      border: 1px dashed var(--band-border);
+      pointer-events: none;
+    }
+    .rank-label {
+      position: absolute;
+      top: -28px;
+      left: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--ink-dim);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      white-space: nowrap;
+    }
+
+    /* Table Node Card */
+    .node-card {
+      position: absolute;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: var(--card-shadow);
+      cursor: pointer;
+      transition: opacity 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+      user-select: none;
+    }
+    .node-card:hover {
+      border-color: var(--border-strong);
+    }
+    .node-card.selected,
+    .node-card.in-trace-focus {
+      box-shadow: var(--card-shadow-active);
+      border-color: var(--accent);
+    }
+    .node-card.dimmed {
+      opacity: 0.22;
+    }
+    .node-card.breach {
+      border-color: rgba(244, 63, 94, 0.55);
+    }
+    .node-card.drift {
+      border-color: rgba(245, 158, 11, 0.55);
+    }
+
+    .node-header {
+      padding: 11px 12px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .node-card.expanded .node-header {
+      border-bottom: 1px solid var(--border);
+      padding: 10px 12px 9px;
+    }
+
+    .node-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .engine-badge {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      padding: 2px 6px;
+      border-radius: 5px;
+      line-height: 1.2;
+    }
+    .node-name {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 1.3;
+    }
+    .node-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--ink-dim);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    /* Column Rows inside Column Lineage Mode */
+    .col-list {
+      padding: 5px 0;
+    }
+    .col-row {
+      position: relative;
+      height: 29px;
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11.5px;
+      cursor: pointer;
+      transition: background-color 0.14s ease, opacity 0.18s ease;
+    }
+    .col-row:hover {
+      background: var(--surface-hover);
+    }
+    .col-row.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .col-row.traced {
+      background: var(--accent-soft);
+    }
+    .col-row.dimmed {
+      opacity: 0.28;
+    }
+    .col-port {
+      position: absolute;
+      top: 50%;
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      transform: translateY(-50%);
+      background: var(--surface);
+      border: 1.5px solid var(--border-strong);
+      transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.15s ease;
+    }
+    .col-port.left { left: -4px; }
+    .col-port.right { right: -4px; }
+    .col-row.traced .col-port,
+    .col-row.active .col-port,
+    .col-row:hover .col-port {
+      border-color: var(--accent);
+      background: var(--accent);
+      transform: translateY(-50%) scale(1.22);
+    }
+
+    /* Wire styling */
+    .wire-path {
+      fill: none;
+      stroke: var(--wire);
+      stroke-width: 1.5;
+      transition: stroke 0.18s ease, stroke-opacity 0.18s ease, stroke-width 0.18s ease;
+    }
+    .wire-path.dimmed {
+      stroke: var(--wire-dim);
+      stroke-width: 1.2;
+    }
+    .wire-path.active {
+      stroke: var(--accent);
+      stroke-width: 2.3;
+    }
+    .wire-path.breach {
+      stroke: var(--err);
+      stroke-width: 2.2;
+    }
+    .wire-path.pii-exposed {
+      stroke: var(--err);
+      stroke-width: 2.1;
+    }
+    .wire-path.pii-hashed {
+      stroke: var(--warn);
+      stroke-width: 2.2;
+    }
+
+    .wire-label-bg {
+      fill: var(--surface);
+      stroke: var(--accent);
+      stroke-width: 1;
+    }
+    .wire-label-text {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 9.5px;
+      font-weight: 700;
+      fill: var(--accent);
+      text-anchor: middle;
+      dominant-baseline: middle;
+    }
+
+    /* Top Bar & Floating Chrome */
+    .topbar {
+      height: 54px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 0 14px;
+      background: var(--surface-glass);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+      z-index: 30;
+      flex-shrink: 0;
+    }
+
+    .seg-group {
+      display: inline-flex;
+      padding: 3px;
+      border-radius: 10px;
+      background: var(--surface-hover);
+      border: 1px solid var(--border);
+      gap: 2px;
+    }
+    .seg-btn {
+      padding: 5px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      border-radius: 7px;
+      border: 0;
+      background: transparent;
+      color: var(--ink-muted);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .seg-btn:hover { color: var(--ink); }
+    .seg-btn.active {
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.14);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 500;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.14s ease;
+    }
+    .btn:hover { background: var(--surface-hover); border-color: var(--border-strong); }
+    .btn.primary { background: var(--accent); border-color: transparent; color: #ffffff; }
+    .btn.primary:hover { filter: brightness(1.07); }
+    .btn.active { background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent); }
+
+    .floating-pill {
+      background: var(--surface-glass);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      box-shadow: var(--card-shadow);
+    }
+
+    .studio-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .studio-scroll::-webkit-scrollbar-track { background: transparent; }
+    .studio-scroll::-webkit-scrollbar-thumb { background: var(--scroll-thumb); border-radius: 999px; }
+
+    /* SQL syntax colors */
+    .sql-kw { color: #38bdf8; font-weight: 600; }
+    .sql-fn { color: #a78bfa; }
+    .sql-str { color: #34d399; }
+    .sql-com { color: #64748b; font-style: italic; }
+    #app[data-theme="light"] .sql-kw { color: #0369a1; }
+    #app[data-theme="light"] .sql-fn { color: #6d28d9; }
+    #app[data-theme="light"] .sql-str { color: #047857; }
+
+    @media (max-width: 768px) {
+      .hide-sm { display: none !important; }
+      #inspector {
+        top: auto !important;
+        left: 10px !important;
+        right: 10px !important;
+        bottom: 10px !important;
+        width: auto !important;
+        height: 54vh !important;
+      }
+      #workbench-card {
+        width: calc(100vw - 16px) !important;
+        height: calc(100vh - 20px) !important;
+      }
+    }
+  </style>
+</head>
+<body>
+<div id="app" data-theme="dark">
+  <!-- Single Calm Top Bar -->
+  <header class="topbar">
+    <!-- Brand -->
+    <div class="flex items-center gap-2.5 min-w-0 shrink-0">
+      <div class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg" style="background: linear-gradient(135deg, #0ea5e9, #10b981);">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="4" width="6" height="16" rx="1.5"/><rect x="15" y="4" width="6" height="7" rx="1.5"/><rect x="15" y="13" width="6" height="7" rx="1.5"/><path d="M9 8h6M9 16h6"/>
+        </svg>
+      </div>
+      <div class="min-w-0 hide-sm">
+        <h1 class="text-[13px] font-semibold leading-none m-0 tracking-tight">Dataflix Lineage</h1>
+        <p id="header-stats" class="mt-0.5 text-[11px] font-mono leading-none m-0" style="color: var(--ink-dim);">11 tables · 44 column links</p>
+      </div>
+    </div>
+
+    <!-- Primary 2-Mode Switch: Data Lineage vs Column Lineage -->
+    <div class="seg-group" role="tablist" aria-label="Lineage view mode">
+      <button id="mode-table" class="seg-btn active" role="tab" aria-selected="true">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="6" height="12" rx="1.5"/><rect x="15" y="6" width="6" height="12" rx="1.5"/><path d="M9 12h6"/></svg>
+        Data Lineage
+      </button>
+      <button id="mode-column" class="seg-btn" role="tab" aria-selected="false">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="6" height="16" rx="1"/><rect x="15" y="4" width="6" height="16" rx="1"/><path d="M9 8h6M9 12h6M9 16h6"/></svg>
+        Column Lineage
+      </button>
+    </div>
+
+    <!-- Minimal Right Actions -->
+    <div class="flex items-center gap-1.5 shrink-0">
+      <select id="lens-select" class="btn !py-1.5 !pr-6 hide-sm" style="cursor:pointer;" aria-label="Status overlay lens">
+        <option value="default">Overlay: Clean</option>
+        <option value="sla">Overlay: SLA Health</option>
+        <option value="pii">Overlay: PII &amp; Risk</option>
+        <option value="owner">Overlay: Ownership</option>
+        <option value="cost">Overlay: Cost $/d</option>
+      </select>
+      <button id="btn-workbench" class="btn" title="SQL Parser & OpenLineage Stream (⌘E)">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+        <span class="hide-sm">SQL / Stream</span>
+      </button>
+      <button id="btn-search" class="btn" title="Search tables & columns (⌘K)">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <span class="hide-sm font-mono text-[11px]" style="color: var(--ink-dim);">⌘K</span>
+      </button>
+      <button id="btn-theme" class="btn !px-2" title="Toggle Dark / Light mode" aria-label="Toggle theme">
+        <svg id="icon-sun" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+        <svg id="icon-moon" class="hidden" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Pan / Zoom Directional Lineage Viewport (Strictly 2D — zero spinning/tumbling) -->
+  <main id="viewport" aria-label="Interactive data and column lineage canvas">
+    <div id="stage">
+      <div id="bands-layer"></div>
+      <svg id="wires-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div id="nodes-layer"></div>
+    </div>
+
+    <!-- Active focus chip (only visible when tracing a table or column) -->
+    <div id="focus-chip" class="floating-pill fixed left-1/2 top-[68px] z-20 hidden -translate-x-1/2 items-center gap-2.5 rounded-full px-3.5 py-1.5 text-xs">
+      <span class="h-2 w-2 rounded-full" style="background: var(--accent);"></span>
+      <span id="focus-chip-text" class="font-mono font-medium"></span>
+      <button id="focus-chip-clear" class="font-semibold underline bg-transparent border-0 cursor-pointer text-[11px]" style="color: var(--accent);">Clear</button>
+    </div>
+
+    <!-- Quiet Bottom-Left Zoom Controls -->
+    <div class="floating-pill fixed bottom-4 left-4 z-20 flex items-center gap-1 rounded-xl p-1 text-xs">
+      <button id="zoom-out" class="btn !border-0 !bg-transparent !px-2 !py-1" title="Zoom out">−</button>
+      <span id="zoom-readout" class="w-11 text-center font-mono text-[11px]" style="color: var(--ink-muted);">100%</span>
+      <button id="zoom-in" class="btn !border-0 !bg-transparent !px-2 !py-1" title="Zoom in">+</button>
+      <div class="h-4 w-px mx-0.5" style="background: var(--border);"></div>
+      <button id="zoom-fit" class="btn !border-0 !bg-transparent !px-2 !py-1 font-medium" title="Fit graph to view (F)">Fit</button>
+    </div>
+
+    <!-- Quiet Bottom-Right Filter Pill (Column Lineage Mode only) -->
+    <div id="col-filter-pill" class="floating-pill fixed bottom-4 right-4 z-20 hidden items-center gap-1 rounded-xl p-1 text-xs">
+      <span class="px-2 text-[11px] font-medium hide-sm" style="color: var(--ink-dim);">Show:</span>
+      <button class="seg-btn active !py-1 !px-2.5 !text-[11px]" data-colfilter="all">All</button>
+      <button class="seg-btn !py-1 !px-2.5 !text-[11px]" data-colfilter="linked">Linked</button>
+      <button class="seg-btn !py-1 !px-2.5 !text-[11px]" data-colfilter="risk">PII / Drift</button>
+    </div>
+
+    <!-- Subtle Legend Pill (only shown when non-default Overlay is active) -->
+    <div id="overlay-legend" class="floating-pill fixed bottom-4 right-4 z-20 hidden items-center gap-3 rounded-xl px-3 py-2 text-[11px]" style="color: var(--ink-muted);"></div>
+
+    <!-- Subtle toast -->
+    <div id="toast" class="floating-pill pointer-events-none fixed left-1/2 bottom-5 z-40 hidden -translate-x-1/2 items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-medium">
+      <span id="toast-dot" class="h-2 w-2 rounded-full" style="background: var(--ok);"></span>
+      <span id="toast-msg"></span>
+    </div>
+  </main>
+
+  <!-- Right Detail Drawer (slides in only when you select a table or column) -->
+  <aside id="inspector" class="floating-pill fixed right-3 top-[66px] bottom-3 z-25 hidden w-[348px] flex-col overflow-hidden rounded-2xl" style="z-index: 25;">
+    <div class="flex items-start justify-between gap-2 px-4 py-3" style="border-bottom: 1px solid var(--border);">
+      <div class="min-w-0">
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <span id="insp-badge" class="engine-badge"></span>
+          <span id="insp-status" class="engine-badge"></span>
+        </div>
+        <h2 id="insp-title" class="mt-1.5 truncate font-mono text-[14.5px] font-semibold m-0"></h2>
+        <p id="insp-sub" class="mt-0.5 truncate text-[11px] m-0" style="color: var(--ink-dim);"></p>
+      </div>
+      <button id="insp-close" class="btn !p-1.5 shrink-0" title="Close (Esc)">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <div class="flex gap-1 px-3 py-2" style="border-bottom: 1px solid var(--border);">
+      <button class="seg-btn active !py-1 !px-2.5 !text-[11.5px]" data-itab="lineage">Lineage</button>
+      <button class="seg-btn !py-1 !px-2.5 !text-[11.5px]" data-itab="sql">SQL &amp; Diff</button>
+      <button class="seg-btn !py-1 !px-2.5 !text-[11.5px]" data-itab="ol">OpenLineage</button>
+    </div>
+
+    <div id="insp-body" class="studio-scroll flex-1 overflow-y-auto px-4 py-3 space-y-3 text-xs"></div>
+  </aside>
+
+  <!-- SQL Parser & OpenLineage Stream Workbench Modal -->
+  <div id="workbench-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-2 sm:p-4" style="background: rgba(2, 6, 17, 0.56); backdrop-filter: blur(5px);">
+    <div id="workbench-card" class="floating-pill flex w-[940px] max-w-full h-[650px] max-h-[calc(100vh-28px)] flex-col overflow-hidden rounded-2xl">
+      <div class="flex items-center justify-between gap-3 px-4 py-3" style="border-bottom: 1px solid var(--border);">
+        <div class="min-w-0">
+          <h2 class="text-sm font-semibold m-0 truncate">SQL Parser &amp; OpenLineage Stream</h2>
+          <p class="text-[11px] m-0 truncate" style="color: var(--ink-dim);">Parse real SQL DDL/CTAS/CTEs, ingest OpenLineage 1.0+ JSON/NDJSON/SSE, or jump to drift &amp; SLA scenarios</p>
+        </div>
+        <button id="wb-close" class="btn !p-1.5" title="Close (Esc)">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- Scenario bar + Tabs -->
+      <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2" style="border-bottom: 1px solid var(--border);">
+        <div class="seg-group">
+          <button class="seg-btn active !py-1 !px-2.5" data-wtab="sql">SQL Parser</button>
+          <button class="seg-btn !py-1 !px-2.5" data-wtab="ol">OpenLineage Events</button>
+          <button class="seg-btn !py-1 !px-2.5" data-wtab="live">Live SSE / HTTP</button>
+        </div>
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <span class="text-[10.5px] font-medium hide-sm" style="color: var(--ink-dim);">Scenarios:</span>
+          <button id="scen-healthy" class="btn !py-1 !px-2 !text-[11px]">Healthy</button>
+          <button id="scen-drift" class="btn !py-1 !px-2 !text-[11px]">T-4d Drift</button>
+          <button id="scen-sla" class="btn !py-1 !px-2 !text-[11px]">T-3d SLA Fail</button>
+          <button id="scen-pii" class="btn !py-1 !px-2 !text-[11px]">Trace PII</button>
+        </div>
+      </div>
+
+      <div class="flex-1 overflow-hidden">
+        <!-- SQL Tab -->
+        <div id="wtab-sql" class="grid h-full grid-cols-1 md:grid-cols-12 overflow-hidden">
+          <div class="md:col-span-7 flex flex-col h-full overflow-hidden p-3 gap-2" style="border-right: 1px solid var(--border);">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <select id="sql-preset" class="btn !py-1 !text-[11px] font-mono">
+                  <option value="dataflix">Dataflix Full Pipeline (11 tables)</option>
+                  <option value="drift">Patch: watch_ms → duration_sec</option>
+                  <option value="fraud">Add: Fraud Detection ML</option>
+                  <option value="custom">Custom Multi-CTE View</option>
+                </select>
+                <label class="btn !py-1 !text-[11px] cursor-pointer">
+                  Load .sql
+                  <input id="sql-file" type="file" accept=".sql,.txt" class="hidden" />
+                </label>
+                <button id="btn-export-sql" class="btn !py-1 !text-[11px]">Export</button>
+              </div>
+              <label class="flex items-center gap-1.5 text-[11px] cursor-pointer" style="color: var(--ink-muted);">
+                <input id="sql-merge" type="checkbox" class="accent-sky-500" /> Append
+              </label>
+            </div>
+            <textarea id="sql-editor" spellcheck="false" class="studio-scroll flex-1 w-full resize-none rounded-xl p-3 font-mono text-[12px] leading-relaxed outline-none" style="background: var(--code-bg); color: var(--ink); border: 1px solid var(--border);"></textarea>
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span id="sql-summary" class="font-mono text-[11px]" style="color: var(--ink-dim);">Ready</span>
+              <div class="flex items-center gap-1.5">
+                <button id="btn-sql-inspect" class="btn">Inspect AST</button>
+                <button id="btn-sql-apply" class="btn primary">Parse &amp; Update Graph</button>
+              </div>
+            </div>
+          </div>
+          <div class="md:col-span-5 flex flex-col h-full overflow-hidden p-3 gap-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold">Parsed Tables &amp; Diagnostics</span>
+              <span id="sql-diag-badge" class="font-mono text-[10.5px]" style="color: var(--ok);">0 errors</span>
+            </div>
+            <div id="sql-diag-list" class="studio-scroll flex-1 overflow-y-auto space-y-1.5 pr-1 text-[11px]"></div>
+          </div>
+        </div>
+
+        <!-- OpenLineage Tab -->
+        <div id="wtab-ol" class="hidden grid h-full grid-cols-1 md:grid-cols-12 overflow-hidden">
+          <div class="md:col-span-7 flex flex-col h-full overflow-hidden p-3 gap-2" style="border-right: 1px solid var(--border);">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <button id="btn-ol-sample-ok" class="btn !py-1 !text-[11px]">COMPLETE</button>
+                <button id="btn-ol-sample-fail" class="btn !py-1 !text-[11px]">FAIL</button>
+                <button id="btn-ol-sample-drift" class="btn !py-1 !text-[11px]">Schema Drift</button>
+                <label class="btn !py-1 !text-[11px] cursor-pointer">
+                  Load .json/.jsonl
+                  <input id="ol-file" type="file" accept=".json,.jsonl,.ndjson" class="hidden" />
+                </label>
+              </div>
+              <button id="btn-export-ol" class="btn !py-1 !text-[11px]">Export NDJSON</button>
+            </div>
+            <textarea id="ol-editor" spellcheck="false" class="studio-scroll flex-1 w-full resize-none rounded-xl p-3 font-mono text-[11.5px] leading-relaxed outline-none" style="background: var(--code-bg); color: var(--ink); border: 1px solid var(--border);"></textarea>
+            <div class="flex items-center justify-between gap-2">
+              <span id="ol-summary" class="font-mono text-[11px]" style="color: var(--ink-dim);">OpenLineage 1.0+ JSON / JSON[] / NDJSON</span>
+              <button id="btn-ol-ingest" class="btn primary">Ingest Events</button>
+            </div>
+          </div>
+          <div class="md:col-span-5 flex flex-col h-full overflow-hidden p-3 gap-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold">Event Stream Log</span>
+              <span id="ol-count" class="font-mono text-[10.5px]" style="color: var(--ink-dim);">0 events</span>
+            </div>
+            <div id="ol-log" class="studio-scroll flex-1 overflow-y-auto space-y-1.5 pr-1"></div>
+          </div>
+        </div>
+
+        <!-- Live HTTP / SSE Connector Tab -->
+        <div id="wtab-live" class="hidden h-full overflow-y-auto studio-scroll p-5 space-y-4">
+          <div class="rounded-xl p-4 space-y-3" style="background: var(--code-bg); border: 1px solid var(--border);">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div>
+                <h3 class="text-sm font-semibold m-0">Connect Live OpenLineage Endpoint</h3>
+                <p class="text-xs mt-0.5 m-0" style="color: var(--ink-muted);">Fetch JSON/NDJSON or stream via SSE from Marquez, DataHub, Airflow, or a local proxy.</p>
+              </div>
+              <span id="conn-badge" class="engine-badge" style="background: var(--surface-hover); color: var(--ink-muted);">Disconnected</span>
+            </div>
+            <div class="flex flex-col sm:flex-row gap-2">
+              <input id="conn-url" type="url" class="flex-1 rounded-lg px-3 py-2 font-mono text-xs outline-none" style="background: var(--surface); color: var(--ink); border: 1px solid var(--border);" placeholder="http://localhost:5000/api/v1/lineage/events" />
+              <select id="conn-mode" class="btn">
+                <option value="fetch">Fetch JSON/NDJSON</option>
+                <option value="sse">SSE EventSource</option>
+              </select>
+              <button id="btn-conn-go" class="btn primary">Connect</button>
+              <button id="btn-conn-stop" class="btn hidden">Disconnect</button>
+            </div>
+            <div id="conn-log" class="font-mono text-[11px] rounded-lg p-2.5 min-h-[48px]" style="background: var(--surface); color: var(--ink-muted); border: 1px solid var(--border);">
+              Idle. Remote endpoints must allow CORS (Access-Control-Allow-Origin).
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ⌘K Search Palette -->
+  <div id="search-modal" class="fixed inset-0 z-50 hidden items-start justify-center pt-[12vh] px-3" style="background: rgba(2, 6, 17, 0.48); backdrop-filter: blur(5px);">
+    <div class="floating-pill w-[540px] max-w-full overflow-hidden rounded-2xl">
+      <div class="flex items-center gap-2.5 px-4 py-3" style="border-bottom: 1px solid var(--border);">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color: var(--ink-dim);"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input id="search-input" type="text" autocomplete="off" class="w-full bg-transparent text-sm outline-none border-0" style="color: var(--ink);" placeholder="Jump to any table or column (try: email, duration_sec, pii)..." />
+        <kbd class="rounded px-1.5 py-0.5 font-mono text-[10px]" style="background: var(--surface-hover); color: var(--ink-dim); border: 1px solid var(--border);">ESC</kbd>
+      </div>
+      <div id="search-results" class="studio-scroll max-h-[340px] overflow-y-auto p-2 space-y-0.5"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* =========================================================================
+     1. DEFAULT DATAFLIX SQL PIPELINE (parsed live at boot)
+     ========================================================================= */
+  const DATAFLIX_SQL = `-- @tier: Z1
+-- @engine: PG
+-- @owner: core-platform
+-- @sla: 5m
+-- @cost: 18.40
+CREATE TABLE raw.users (
+  user_id BIGINT PRIMARY KEY,
+  email VARCHAR(255),
+  plan_tier VARCHAR(32),
+  region VARCHAR(16),
+  created_at TIMESTAMP
+);
+
+-- @tier: Z1
+-- @engine: PG
+-- @owner: core-platform
+-- @sla: 5m
+-- @cost: 22.10
+-- @cardinality: users=1:N
+CREATE TABLE raw.subscriptions (
+  sub_id BIGINT PRIMARY KEY,
+  user_id BIGINT REFERENCES raw.users(user_id),
+  mrr_usd DECIMAL(10,2),
+  status VARCHAR(24),
+  renewed_at TIMESTAMP
+);
+
+-- @tier: Z1
+-- @engine: PG
+-- @owner: core-platform
+-- @sla: 30m
+-- @cost: 9.80
+CREATE TABLE raw.titles (
+  title_id BIGINT PRIMARY KEY,
+  genre VARCHAR(64),
+  release_year INT,
+  runtime_min INT
+);
+
+-- @tier: Z1
+-- @engine: KAFKA
+-- @owner: core-platform
+-- @sla: 2m
+-- @cost: 76.50
+-- @cardinality: users=1:N,titles=1:N
+CREATE TABLE raw.watch_events (
+  event_id UUID PRIMARY KEY,
+  user_id BIGINT REFERENCES raw.users(user_id),
+  title_id BIGINT REFERENCES raw.titles(title_id),
+  watch_ms BIGINT,
+  device VARCHAR(32),
+  event_ts TIMESTAMP
+);
+
+-- @tier: Z2
+-- @engine: DBT
+-- @owner: growth-data
+-- @sla: 10m
+-- @cost: 44.20
+CREATE TABLE silver.stg_watch_events AS
+WITH dedup AS (
+  SELECT
+    event_id,
+    user_id,
+    title_id,
+    ROUND(watch_ms / 1000.0, 2) AS duration_sec,
+    LOWER(device) AS device,
+    event_ts
+  FROM raw.watch_events
+)
+SELECT
+  d.event_id,
+  d.user_id,
+  d.title_id,
+  d.duration_sec,
+  t.genre,
+  d.device,
+  d.event_ts
+FROM dedup d
+LEFT JOIN raw.titles t ON d.title_id = t.title_id;
+
+-- @tier: Z2
+-- @engine: DBT
+-- @owner: growth-data
+-- @sla: 15m
+-- @cost: 31.00
+CREATE TABLE silver.dim_users AS
+SELECT
+  u.user_id,
+  SHA256(LOWER(u.email)) AS email_hash,
+  u.plan_tier,
+  u.region,
+  COALESCE(s.mrr_usd, 0) AS mrr_usd,
+  s.status AS sub_status,
+  DATEDIFF(day, u.created_at, CURRENT_DATE) AS tenure_days
+FROM raw.users u
+LEFT JOIN raw.subscriptions s ON u.user_id = s.user_id;
+
+-- @tier: Z2
+-- @engine: SQL
+-- @owner: growth-data
+-- @sla: 15m
+-- @cost: 68.90
+CREATE TABLE silver.fct_watch_sessions AS
+SELECT
+  w.user_id,
+  w.title_id,
+  DATE_TRUNC('hour', w.event_ts) AS session_hour,
+  SUM(w.duration_sec) AS total_sec,
+  COUNT(w.event_id) AS event_count,
+  MAX(w.device) AS primary_device
+FROM silver.stg_watch_events w
+GROUP BY w.user_id, w.title_id, DATE_TRUNC('hour', w.event_ts);
+
+-- @tier: Z2
+-- @engine: DBT
+-- @owner: ml-recs
+-- @sla: 30m
+-- @cost: 52.30
+CREATE TABLE silver.int_title_affinity AS
+SELECT
+  s.user_id,
+  t.genre,
+  SUM(s.total_sec) / 60.0 AS watch_minutes_30d,
+  COUNT(s.title_id) AS distinct_titles,
+  AVG(t.runtime_min) AS avg_runtime_min
+FROM silver.fct_watch_sessions s
+INNER JOIN raw.titles t ON s.title_id = t.title_id
+GROUP BY s.user_id, t.genre;
+
+-- @tier: Z3
+-- @engine: SQL
+-- @owner: exec-bi
+-- @sla: 30m
+-- @cost: 39.60
+CREATE TABLE gold.mart_content_kpi AS
+SELECT
+  s.session_hour,
+  a.genre,
+  SUM(s.total_sec) / 3600.0 AS watch_hours,
+  COUNT(s.user_id) AS active_viewers,
+  AVG(a.watch_minutes_30d) AS avg_affinity_min
+FROM silver.fct_watch_sessions s
+LEFT JOIN silver.int_title_affinity a ON s.user_id = a.user_id
+GROUP BY s.session_hour, a.genre;
+
+-- @tier: Z3
+-- @engine: ML
+-- @owner: ml-recs
+-- @sla: 60m
+-- @cost: 124.80
+CREATE TABLE gold.ml_churn_features AS
+SELECT
+  u.user_id,
+  u.plan_tier,
+  u.mrr_usd,
+  u.tenure_days,
+  COALESCE(SUM(s.total_sec), 0) AS watch_sec_7d,
+  COALESCE(AVG(a.watch_minutes_30d), 0) AS affinity_score
+FROM silver.dim_users u
+LEFT JOIN silver.fct_watch_sessions s ON u.user_id = s.user_id
+LEFT JOIN silver.int_title_affinity a ON u.user_id = a.user_id
+GROUP BY u.user_id, u.plan_tier, u.mrr_usd, u.tenure_days;
+
+-- @tier: Z3
+-- @engine: BI
+-- @owner: exec-bi
+-- @sla: 60m
+-- @cost: 29.40
+CREATE TABLE gold.bi_exec_dashboard AS
+SELECT
+  m.session_hour,
+  SUM(m.watch_hours) AS total_watch_hours,
+  SUM(m.active_viewers) AS total_viewers,
+  SUM(f.mrr_usd) AS tracked_mrr_usd,
+  AVG(f.affinity_score) AS engagement_index
+FROM gold.mart_content_kpi m
+LEFT JOIN gold.ml_churn_features f ON 1 = 1
+GROUP BY m.session_hour;
+`;
+
+  const PRESET_SQL = {
+    dataflix: DATAFLIX_SQL,
+    drift: `-- Patch: watch_events migrates watch_ms → duration_sec (check "Append")
+-- @tier: Z1
+-- @engine: KAFKA
+-- @owner: core-platform
+-- @sla: 2m
+-- @cost: 76.50
+CREATE TABLE raw.watch_events (
+  event_id UUID PRIMARY KEY,
+  user_id BIGINT REFERENCES raw.users(user_id),
+  title_id BIGINT REFERENCES raw.titles(title_id),
+  duration_sec DECIMAL(10,2),
+  playback_codec VARCHAR(16),
+  device VARCHAR(32),
+  event_ts TIMESTAMP
+);`,
+    fraud: `-- Add Fraud Detection ML Pipeline (check "Append")
+-- @tier: Z1
+-- @engine: KAFKA
+-- @owner: trust-safety
+-- @sla: 1m
+-- @cost: 54.20
+CREATE TABLE raw.login_events (
+  login_id UUID PRIMARY KEY,
+  user_id BIGINT REFERENCES raw.users(user_id),
+  ip_address VARCHAR(45),
+  country_code VARCHAR(8),
+  is_vpn BOOLEAN,
+  login_ts TIMESTAMP
+);
+
+-- @tier: Z2
+-- @engine: DBT
+-- @owner: trust-safety
+-- @sla: 5m
+-- @cost: 28.00
+CREATE TABLE silver.stg_login_risk AS
+SELECT
+  l.login_id,
+  l.user_id,
+  SHA256(l.ip_address) AS ip_hash,
+  l.country_code,
+  l.is_vpn,
+  u.email_hash
+FROM raw.login_events l
+LEFT JOIN silver.dim_users u ON l.user_id = u.user_id;
+
+-- @tier: Z3
+-- @engine: ML
+-- @owner: trust-safety
+-- @sla: 10m
+-- @cost: 88.50
+CREATE TABLE gold.ml_fraud_scores AS
+SELECT
+  r.user_id,
+  COUNT(r.login_id) AS logins_24h,
+  SUM(r.is_vpn) AS vpn_hits,
+  MAX(f.mrr_usd) AS exposed_mrr
+FROM silver.stg_login_risk r
+LEFT JOIN gold.ml_churn_features f ON r.user_id = f.user_id
+GROUP BY r.user_id;`,
+    custom: `-- Multi-CTE view example (check "Append")
+-- @tier: Z3
+-- @engine: SQL
+-- @owner: growth-data
+-- @sla: 30m
+-- @cost: 19.75
+CREATE VIEW gold.vip_retention_cohort AS
+WITH high_value AS (
+  SELECT user_id, email_hash, mrr_usd, plan_tier
+  FROM silver.dim_users
+  WHERE mrr_usd >= 15
+),
+engagement AS (
+  SELECT user_id, SUM(total_sec) / 60.0 AS watch_min
+  FROM silver.fct_watch_sessions
+  GROUP BY user_id
+)
+SELECT
+  h.user_id,
+  h.email_hash,
+  h.plan_tier,
+  h.mrr_usd,
+  COALESCE(e.watch_min, 0) AS watch_min
+FROM high_value h
+LEFT JOIN engagement e ON h.user_id = e.user_id;`
+  };
+
+  /* =========================================================================
+     2. REAL SQL LEXER & COLUMN-LEVEL LINEAGE PARSER
+     ========================================================================= */
+  const SQL_KEYWORDS = new Set([
+    'SELECT','FROM','WHERE','JOIN','INNER','LEFT','RIGHT','FULL','OUTER','CROSS','NATURAL',
+    'ON','USING','GROUP','BY','HAVING','ORDER','LIMIT','OFFSET','AS','WITH','RECURSIVE',
+    'CREATE','OR','REPLACE','TEMP','TEMPORARY','EXTERNAL','MATERIALIZED','TABLE','VIEW','IF',
+    'NOT','EXISTS','INSERT','INTO','OVERWRITE','VALUES','UPDATE','SET','DELETE','MERGE',
+    'WHEN','THEN','ELSE','END','CASE','AND','OR','IS','NULL','TRUE','FALSE','IN','BETWEEN',
+    'LIKE','ILIKE','DISTINCT','ALL','UNION','INTERSECT','EXCEPT','ASC','DESC','NULLS','FIRST',
+    'LAST','CAST','PRIMARY','KEY','FOREIGN','REFERENCES','UNIQUE','CHECK','DEFAULT','CONSTRAINT',
+    'OVER','PARTITION','ROWS','RANGE','CURRENT','DATE','TIMESTAMP'
+  ]);
+  const HASH_FUNCS = new Set(['SHA256','SHA2','SHA1','SHA512','MD5','HASH','MASK','REDACT','TOKENIZE','REGEXP_REPLACE','ENCRYPT']);
+  const AGG_FUNCS = new Set(['SUM','COUNT','AVG','MIN','MAX','MEDIAN','STDDEV','ARRAY_AGG','STRING_AGG','PERCENTILE_CONT']);
+  const PII_PATTERNS = /email|phone|mobile|ssn|ip_addr|ip_address|credit_card|card_num|dob|birth|password|address|full_name/i;
+
+  const stripQuotes = s => s && ((s[0]==='"'&&s.at(-1)==='"')||(s[0]==='`'&&s.at(-1)==='`')||(s[0]==='['&&s.at(-1)===']')) ? s.slice(1,-1) : (s||'');
+  const normIdent = r => stripQuotes(String(r||'').trim()).toLowerCase();
+  const shortName = f => { const p = String(f||'').split('.').map(normIdent).filter(Boolean); return p[p.length-1] || normIdent(f); };
+
+  function tokenizeSql(sql) {
+    const out = []; let i = 0, line = 1; const n = sql.length;
+    while (i < n) {
+      const ch = sql[i];
+      if (ch === '\n') { line++; i++; continue; }
+      if (/\s/.test(ch)) { i++; continue; }
+      if (ch === '-' && sql[i+1] === '-') { let j = i+2; while (j<n && sql[j]!=='\n') j++; out.push({type:'COMMENT',value:sql.slice(i+2,j).trim(),line}); i=j; continue; }
+      if (ch === '/' && sql[i+1] === '*') { let j = i+2; while (j<n && !(sql[j]==='*'&&sql[j+1]==='/')) { if(sql[j]==='\n') line++; j++; } out.push({type:'COMMENT',value:sql.slice(i+2,j).trim(),line}); i=j+2; continue; }
+      if (ch === "'") { let j = i+1; while(j<n){ if(sql[j]==="'"&&sql[j+1]==="'"){j+=2;continue;} if(sql[j]==="'"){j++;break;} if(sql[j]==='\n')line++; j++; } out.push({type:'STRING',value:sql.slice(i,j),line}); i=j; continue; }
+      if (ch === '"' || ch === '`' || ch === '[') { const end = ch==='['?']':ch; let j=i+1; while(j<n && sql[j]!==end) j++; out.push({type:'IDENT',value:sql.slice(i+1,j),line}); i=j+1; continue; }
+      if (/[0-9]/.test(ch)) { let j=i; while(j<n && /[0-9.]/.test(sql[j])) j++; out.push({type:'NUMBER',value:sql.slice(i,j),line}); i=j; continue; }
+      const two = sql.slice(i, i+2);
+      if (['!=','<>','<=','>=','||','::','->'].includes(two)) { out.push({type:'OP',value:two,line}); i+=2; continue; }
+      if ('(),;.*+-/=<>:'.includes(ch)) { out.push({type:'PUNC',value:ch,line}); i++; continue; }
+      if (/[A-Za-z_$]/.test(ch)) { let j=i; while(j<n && /[A-Za-z0-9_$]/.test(sql[j])) j++; const w=sql.slice(i,j), u=w.toUpperCase(); out.push({type:SQL_KEYWORDS.has(u)?'KW':'WORD',value:w,upper:u,line}); i=j; continue; }
+      i++;
+    }
+    return out;
+  }
+
+  const isKw = (t, w) => t && t.type === 'KW' && t.upper === w;
+  const isPunc = (t, c) => t && t.type === 'PUNC' && t.value === c;
+  const isIdentLike = t => t && (t.type==='WORD' || t.type==='IDENT' || (t.type==='KW' && !['FROM','WHERE','JOIN','INNER','LEFT','RIGHT','FULL','CROSS','GROUP','ORDER','HAVING','LIMIT','ON','UNION','SELECT','AS','END','WHEN','THEN','ELSE','AND','OR','SET','INTO','VALUES'].includes(t.upper)));
+
+  function splitStatements(tokens) {
+    const res = []; let cur = [], coms = [], d = 0;
+    for (const t of tokens) {
+      if (t.type === 'COMMENT') { if (!cur.length) coms.push(t.value); continue; }
+      if (isPunc(t,'(')) d++; else if (isPunc(t,')')) d = Math.max(0, d-1);
+      if (d===0 && isPunc(t,';')) { if (cur.length) { res.push({tokens:cur,comments:coms}); cur=[]; coms=[]; } continue; }
+      cur.push(t);
+    }
+    if (cur.length) res.push({tokens:cur,comments:coms});
+    return res;
+  }
+
+  function findMatchingParen(tokens, openIdx) {
+    let d = 0;
+    for (let i = openIdx; i < tokens.length; i++) {
+      if (isPunc(tokens[i],'(')) d++;
+      else if (isPunc(tokens[i],')')) { d--; if (d===0) return i; }
+    }
+    return tokens.length - 1;
+  }
+
+  function splitTopCommas(tokens) {
+    const out = []; let cur = [], d = 0, cd = 0;
+    for (const t of tokens) {
+      if (isPunc(t,'(')) d++; else if (isPunc(t,')')) d=Math.max(0,d-1);
+      else if (isKw(t,'CASE')) cd++; else if (isKw(t,'END')) cd=Math.max(0,cd-1);
+      if (d===0 && cd===0 && isPunc(t,',')) { if (cur.length) out.push(cur); cur=[]; }
+      else cur.push(t);
+    }
+    if (cur.length) out.push(cur);
+    return out;
+  }
+
+  function readQualName(tokens, idx) {
+    const parts = []; let i = idx;
+    if (!isIdentLike(tokens[i])) return { name:'', next:idx };
+    parts.push(tokens[i].value); i++;
+    while (isPunc(tokens[i],'.') && isIdentLike(tokens[i+1])) { parts.push(tokens[i+1].value); i+=2; }
+    return { name: parts.join('.'), next: i };
+  }
+
+  function parseSelectBody(tokens, knownSchemas, ctesInScope, warnings) {
+    const allSources = [], outMap = new Map();
+    const localCtes = new Map(ctesInScope);
+    let i = 0;
+    if (isKw(tokens[i],'WITH')) {
+      i++; if (isKw(tokens[i],'RECURSIVE')) i++;
+      while (i < tokens.length && isIdentLike(tokens[i])) {
+        const cteName = normIdent(tokens[i].value); i++;
+        if (isPunc(tokens[i],'(')) i = findMatchingParen(tokens, i) + 1;
+        if (isKw(tokens[i],'AS')) i++;
+        if (isPunc(tokens[i],'(')) {
+          const close = findMatchingParen(tokens, i);
+          localCtes.set(cteName, parseSelectBody(tokens.slice(i+1, close), knownSchemas, localCtes, warnings));
+          i = close + 1;
+        } else break;
+        if (isPunc(tokens[i],',')) { i++; continue; }
+        break;
+      }
+    }
+
+    const br = tokens.slice(i);
+    if (!isKw(br[0],'SELECT')) return { sources: [], outputs: [] };
+    let p = 1; if (isKw(br[p],'DISTINCT') || isKw(br[p],'ALL')) p++;
+    let fromIdx = -1, d = 0, cd = 0;
+    for (let k = p; k < br.length; k++) {
+      if (isPunc(br[k],'(')) d++; else if (isPunc(br[k],')')) d=Math.max(0,d-1);
+      else if (isKw(br[k],'CASE')) cd++; else if (isKw(br[k],'END')) cd=Math.max(0,cd-1);
+      if (d===0 && cd===0 && isKw(br[k],'FROM')) { fromIdx = k; break; }
+    }
+    const selTokens = fromIdx >= 0 ? br.slice(p, fromIdx) : br.slice(p);
+    const fromSec = [];
+    if (fromIdx >= 0) {
+      let endIdx = br.length, fd = 0;
+      for (let k = fromIdx+1; k < br.length; k++) {
+        if (isPunc(br[k],'(')) fd++; else if (isPunc(br[k],')')) fd=Math.max(0,fd-1);
+        if (fd===0 && (isKw(br[k],'WHERE')||isKw(br[k],'GROUP')||isKw(br[k],'HAVING')||isKw(br[k],'ORDER')||isKw(br[k],'LIMIT'))) { endIdx=k; break; }
+      }
+      fromSec.push(...br.slice(fromIdx+1, endIdx));
+    }
+
+    const brSources = [], aliasMap = new Map();
+    let f = 0;
+    while (f < fromSec.length) {
+      const t = fromSec[f];
+      if (['JOIN','INNER','LEFT','RIGHT','FULL','OUTER','CROSS','NATURAL'].includes(t.upper) && t.type==='KW') { f++; continue; }
+      if (isPunc(t,',')) { f++; continue; }
+      if (isKw(t,'ON') || isKw(t,'USING')) {
+        let od = 0; f++;
+        while (f < fromSec.length) {
+          const ft = fromSec[f];
+          if (isPunc(ft,'(')) od++; else if (isPunc(ft,')')) od=Math.max(0,od-1);
+          if (od===0 && (['JOIN','INNER','LEFT','RIGHT','FULL','CROSS','NATURAL'].includes(ft.upper) && ft.type==='KW' || isPunc(ft,','))) break;
+          f++;
+        }
+        continue;
+      }
+      if (isIdentLike(t)) {
+        const qn = readQualName(fromSec, f); f = qn.next;
+        const tbl = shortName(qn.name), isCte = localCtes.has(tbl);
+        let alias = tbl;
+        if (isKw(fromSec[f],'AS')) f++;
+        if (fromSec[f] && isIdentLike(fromSec[f]) && fromSec[f].type !== 'KW') { alias = normIdent(fromSec[f].value); f++; }
+        const src = { table: tbl, alias, isCte };
+        brSources.push(src); aliasMap.set(alias, src); aliasMap.set(tbl, src);
+        if (!isCte) allSources.push(src);
+        else allSources.push(...localCtes.get(tbl).sources);
+        continue;
+      }
+      f++;
+    }
+
+    const resolveFrom = (src, col) => {
+      if (src.isCte) {
+        const match = localCtes.get(src.table)?.outputs.find(o => o.name === col);
+        return match ? match.sources : [];
+      }
+      return [{ table: src.table, col }];
+    };
+    const resolveRef = (qual, colRaw) => {
+      const col = normIdent(colRaw);
+      if (qual && aliasMap.has(normIdent(qual))) return resolveFrom(aliasMap.get(normIdent(qual)), col);
+      const hits = [];
+      for (const s of brSources) {
+        if (s.isCte) { if (localCtes.get(s.table)?.outputs.some(o => o.name === col)) hits.push(...resolveFrom(s, col)); }
+        else if (knownSchemas.get(s.table)?.some(c => c.name === col)) hits.push({ table: s.table, col });
+      }
+      if (hits.length) return hits;
+      return brSources.length === 1 ? resolveFrom(brSources[0], col) : [];
+    };
+
+    splitTopCommas(selTokens).forEach((it, idx) => {
+      if (!it.length) return;
+      if (it.length === 1 && isPunc(it[0],'*')) {
+        for (const s of brSources) {
+          const cols = s.isCte ? (localCtes.get(s.table)?.outputs || []) : (knownSchemas.get(s.table) || []).map(c => ({ name:c.name, sources:[{table:s.table,col:c.name}] }));
+          cols.forEach(o => outMap.set(o.name, { name:o.name, expr:`${s.alias}.${o.name}`, transform:'DIRECT', sources:o.sources }));
+        }
+        return;
+      }
+      let exprT = it, outName = '';
+      if (it.length >= 3 && isKw(it[it.length-2],'AS')) { outName = normIdent(it[it.length-1].value); exprT = it.slice(0,-2); }
+      else if (it.length >= 2 && (it[it.length-1].type==='WORD'||it[it.length-1].type==='IDENT') && !isPunc(it[it.length-2],'.') && !isPunc(it[it.length-2],'(')) {
+        outName = normIdent(it[it.length-1].value); exprT = it.slice(0,-1);
+      }
+
+      let hasHash=false, hasAgg=false, hasOps=false, hasFunc=false;
+      const refs = [], seen = new Set();
+      for (let k=0; k<exprT.length; k++) {
+        const tk = exprT[k];
+        if ((tk.type==='PUNC' && '+-*/'.includes(tk.value)) || isKw(tk,'CASE') || isKw(tk,'COALESCE')) { hasOps=true; continue; }
+        if ((tk.type==='WORD'||tk.type==='KW') && isPunc(exprT[k+1],'(')) {
+          const u = tk.upper || tk.value.toUpperCase();
+          if (HASH_FUNCS.has(u)) hasHash=true; else if (AGG_FUNCS.has(u)) hasAgg=true; else hasFunc=true;
+          continue;
+        }
+        if (tk.type==='WORD' && ['DAY','HOUR','MINUTE','MONTH','YEAR'].includes(tk.upper||'') && k>0 && (isPunc(exprT[k-1],'(')||isPunc(exprT[k-1],','))) continue;
+        if (isIdentLike(tk) && isPunc(exprT[k+1],'.') && isIdentLike(exprT[k+2])) {
+          for (const r of resolveRef(tk.value, exprT[k+2].value)) {
+            const key = `${r.table}.${r.col}`; if (!seen.has(key)) { seen.add(key); refs.push(r); }
+          }
+          if (!outName) outName = normIdent(exprT[k+2].value);
+          k+=2; continue;
+        }
+        if (tk.type==='WORD' || tk.type==='IDENT') {
+          if (['DAY','HOUR','MINUTE','MONTH','YEAR'].includes(tk.upper||'')) continue;
+          for (const r of resolveRef('', tk.value)) {
+            const key = `${r.table}.${r.col}`; if (!seen.has(key)) { seen.add(key); refs.push(r); }
+          }
+          if (!outName) outName = normIdent(tk.value);
+        }
+      }
+      if (!outName) outName = `expr_${idx+1}`;
+      const transform = hasHash ? 'HASH' : hasAgg ? 'AGG' : (hasOps || hasFunc) ? 'DERIVED' : 'DIRECT';
+      const expr = exprT.map(t=>t.value).join(' ').replace(/\s+\./g,'.').replace(/\.\s+/g,'.').replace(/\s+\(/g,'(').replace(/\(\s+/g,'(').replace(/\s+\)/g,')').replace(/\s+,/g,',');
+      outMap.set(outName, { name: outName, expr, transform, sources: refs });
+    });
+
+    const sSeen = new Set(), sources = [];
+    for (const s of allSources) if (!sSeen.has(s.table)) { sSeen.add(s.table); sources.push(s); }
+    return { sources, outputs: Array.from(outMap.values()) };
+  }
+
+  function parseSqlScript(rawSql) {
+    const tokens = tokenizeSql(rawSql || '');
+    const stmts = splitStatements(tokens);
+    const knownSchemas = new Map(), tables = [], edges = [], colEdges = [], warnings = [], errors = [];
+    for (const st of stmts) {
+      const tk = st.tokens; if (!tk.length) continue;
+      const directives = {};
+      for (const c of st.comments) { const m = c.match(/@(\w+)\s*:\s*(.+)$/); if (m) directives[m[1].toLowerCase()] = m[2].trim(); }
+      const startL = tk[0].line || 1, endL = tk.at(-1).line || startL;
+      const sqlSlice = (rawSql||'').split('\n').slice(Math.max(0,startL-1), endL).join('\n').trim();
+
+      let i = 0, targetFull = '', isView = false, selT = null, colDefs = null; const fks = [];
+      if (isKw(tk[i],'CREATE')) {
+        i++; if (isKw(tk[i],'OR')&&isKw(tk[i+1],'REPLACE')) i+=2;
+        while(['TEMP','TEMPORARY','EXTERNAL','MATERIALIZED'].includes(tk[i]?.upper)) i++;
+        if (isKw(tk[i],'TABLE')||isKw(tk[i],'VIEW')) {
+          isView = isKw(tk[i],'VIEW'); i++;
+          if (isKw(tk[i],'IF')&&isKw(tk[i+1],'NOT')&&isKw(tk[i+2],'EXISTS')) i+=3;
+          const qn = readQualName(tk, i); targetFull = qn.name; i = qn.next;
+          if (isPunc(tk[i],'(')) {
+            const close = findMatchingParen(tk, i);
+            if (isKw(tk[close+1],'AS')) { selT = tk.slice(close+2); }
+            else {
+              colDefs = [];
+              for (const part of splitTopCommas(tk.slice(i+1, close))) {
+                if (!part.length || isKw(part[0],'PRIMARY') || isKw(part[0],'FOREIGN') || isKw(part[0],'CONSTRAINT')) continue;
+                const colName = normIdent(part[0].value);
+                let colType = part[1] ? part[1].value.toUpperCase() : 'STRING';
+                if (isPunc(part[2],'(')) { const cp = findMatchingParen(part,2); colType += '('+part.slice(3,cp).map(x=>x.value).join('')+')'; }
+                const up = part.map(x=>x.upper||x.value.toUpperCase());
+                const isPk = up.includes('PRIMARY') && up.includes('KEY');
+                const ri = up.indexOf('REFERENCES');
+                let fk = null;
+                if (ri>=0 && part[ri+1]) {
+                  const rq = readQualName(part, ri+1); const rt = shortName(rq.name);
+                  const rc = (isPunc(part[rq.next],'(')&&part[rq.next+1]) ? normIdent(part[rq.next+1].value) : colName;
+                  fk = { table:rt, col:rc }; fks.push({ from:rt, to:shortName(targetFull), fromCol:rc, toCol:colName });
+                }
+                colDefs.push({ name:colName, type:colType, isPk, fk, pii: PII_PATTERNS.test(colName)?'EXPOSED':null });
+              }
+            }
+          } else if (isKw(tk[i],'AS')) selT = tk.slice(i+1);
+          else { warnings.push(`Line ${startL}: ${targetFull} missing AS SELECT or column DDL`); continue; }
+        }
+      } else { warnings.push(`Line ${startL}: skipped unsupported statement "${tk[0].value}"`); continue; }
+
+      const id = shortName(targetFull);
+      const tier = (directives.tier && /^Z[123]$/i.test(directives.tier)) ? directives.tier.toUpperCase() : (/^(raw|src)/i.test(targetFull)?'Z1':/^(gold|mart|ml|bi)/i.test(targetFull)?'Z3':'Z2');
+      const engine = (directives.engine || (id.startsWith('ml_')?'ML':id.startsWith('bi_')?'BI':id.startsWith('stg_')||id.startsWith('dim_')||id.startsWith('int_')?'DBT':tier==='Z1'?'PG':'SQL')).toUpperCase();
+      const owner = directives.owner || (tier==='Z1'?'core-platform':tier==='Z2'?'growth-data':'exec-bi');
+      const sla = directives.sla || (tier==='Z1'?'10m':'30m');
+      const cost = directives.cost ? parseFloat(directives.cost) : 32;
+      const cards = {}; if (directives.cardinality) directives.cardinality.split(',').forEach(p=>{ const[k,v]=p.split('='); if(k&&v) cards[shortName(k)]=v.trim(); });
+
+      let columns = []; const ups = new Set();
+      if (colDefs) {
+        columns = colDefs;
+        for (const f of fks) {
+          ups.add(f.from);
+          edges.push({ from:f.from, to:f.to, kind:'ER', cardinality:cards[f.from]||'1:N' });
+          colEdges.push({ fromTable:f.from, fromCol:f.fromCol, toTable:f.to, toCol:f.toCol, transform:'FK' });
+        }
+      } else if (selT) {
+        const parsed = parseSelectBody(selT, knownSchemas, new Map(), warnings);
+        for (const s of parsed.sources) if (s.table !== id) ups.add(s.table);
+        for (const u of ups) edges.push({ from:u, to:id, kind:'FLOW', cardinality:'' });
+        columns = parsed.outputs.map(o => {
+          const upPii = o.sources.some(r => knownSchemas.get(r.table)?.find(c=>c.name===r.col)?.pii==='EXPOSED' || PII_PATTERNS.test(r.col));
+          const pii = (o.transform==='HASH' && (upPii||PII_PATTERNS.test(o.name))) ? 'HASHED' : (upPii||PII_PATTERNS.test(o.name)) ? 'EXPOSED' : null;
+          let type = o.transform==='HASH'?'CHAR(64)':o.transform==='AGG'?'DOUBLE':'VARCHAR';
+          if (o.sources.length && o.transform==='DIRECT') {
+            const c = knownSchemas.get(o.sources[0].table)?.find(x=>x.name===o.sources[0].col);
+            if (c) type = c.type;
+          }
+          for (const r of o.sources) if (r.table !== id) colEdges.push({ fromTable:r.table, fromCol:r.col, toTable:id, toCol:o.name, transform:o.transform });
+          return { name:o.name, type, expr:o.expr, transform:o.transform, pii, isPk:false };
+        });
+      }
+      knownSchemas.set(id, columns);
+      tables.push({ id, fullName:targetFull, tier, engine, owner, sla, cost, sql:sqlSlice, columns, upstreams:Array.from(ups) });
+    }
+    const eSeen=new Set(), dedupE=edges.filter(e=>{const k=`${e.from}->${e.to}`; if(eSeen.has(k)||e.from===e.to)return false; eSeen.add(k); return true;});
+    const cSeen=new Set(), dedupC=colEdges.filter(c=>{const k=`${c.fromTable}.${c.fromCol}->${c.toTable}.${c.toCol}`; if(cSeen.has(k))return false; cSeen.add(k); return true;});
+    return { tables, edges:dedupE, columnEdges:dedupC, warnings, errors, tokenCount:tokens.length };
+  }
+
+  function computeSchemaDiff(oldCols, newCols) {
+    const diffs=[], om=new Map((oldCols||[]).map(c=>[c.name,c])), nm=new Map((newCols||[]).map(c=>[c.name,c]));
+    const rem=[], add=[];
+    for (const [k,c] of om) if (!nm.has(k)) rem.push(c); else if (c.type && nm.get(k).type && c.type!==nm.get(k).type) diffs.push({kind:'TYPE_CHANGED',col:k,from:c.type,to:nm.get(k).type});
+    for (const [k,c] of nm) if (!om.has(k)) add.push(c);
+    const used=new Set();
+    for (const r of rem) {
+      const m = add.find(a=>!used.has(a.name) && (/ms|sec|min|dur|time/i.test(r.name)&&/ms|sec|min|dur|time/i.test(a.name) || r.name.split('_')[0]===a.name.split('_')[0]));
+      if (m) { used.add(m.name); diffs.push({kind:'RENAMED',from:r.name,to:m.name,fromType:r.type,toType:m.type}); }
+      else diffs.push({kind:'REMOVED',col:r.name,fromType:r.type});
+    }
+    for (const a of add) if (!used.has(a.name)) diffs.push({kind:'ADDED',col:a.name,toType:a.type});
+    return diffs;
+  }
+
+  /* =========================================================================
+     3. STATE & CONSTANTS
+     ========================================================================= */
+  const ENGINE_COLORS = { PG:'#60a5fa', KAFKA:'#f472b6', DBT:'#fb923c', SQL:'#38bdf8', ML:'#a78bfa', BI:'#34d399' };
+  const OWNER_COLORS  = { 'core-platform':'#38bdf8', 'growth-data':'#a78bfa', 'ml-recs':'#fbbf24', 'exec-bi':'#34d399', 'trust-safety':'#fb7185' };
+  const SEED_METRICS = {
+    users:{rows:'4.82M',freshness:2,sla:5}, subscriptions:{rows:'3.19M',freshness:3,sla:5},
+    titles:{rows:'18.4K',freshness:12,sla:30}, watch_events:{rows:'912M',freshness:1,sla:2},
+    stg_watch_events:{rows:'889M',freshness:6,sla:10}, dim_users:{rows:'4.82M',freshness:9,sla:15},
+    fct_watch_sessions:{rows:'128M',freshness:42,sla:15}, int_title_affinity:{rows:'26.4M',freshness:21,sla:30},
+    mart_content_kpi:{rows:'412K',freshness:38,sla:30}, ml_churn_features:{rows:'4.82M',freshness:67,sla:60},
+    bi_exec_dashboard:{rows:'86.2K',freshness:54,sla:60}
+  };
+
+  const state = {
+    theme: 'dark',
+    mode: 'table',       // 'table' | 'column'
+    lens: 'default',     // 'default' | 'sla' | 'pii' | 'owner' | 'cost'
+    colFilter: 'all',    // 'all' | 'linked' | 'risk'
+    nodes: [],
+    nodeMap: new Map(),
+    edges: [],
+    columnEdges: [],
+    openLineageEvents: [],
+    rawSql: DATAFLIX_SQL,
+    selectedNodeId: null,
+    selectedCol: null,   // { table, col }
+    inspectorTab: 'lineage',
+    workbenchTab: 'sql',
+    rankGroups: [],      // [{ rank, label, nodes[] }]
+    panX: 40, panY: 40, zoom: 1,
+    sseSource: null
+  };
+
+  /* =========================================================================
+     4. DIRECTIONAL LEFT-TO-RIGHT TOPOLOGICAL LAYOUT (Zero Overlap!)
+     ========================================================================= */
+  const CARD_W = 228;
+  const COL_GAP = 104;
+  const ROW_GAP = 32;
+  const RANK_LABELS = ['Sources', 'Staging & Dims', 'Core Facts', 'Enrichment', 'Marts & ML', 'BI & Consumption'];
+
+  function computeLayout() {
+    // Longest-path topological rank assignment (ignoring same-tier ER edges if cyclic, though here it's a DAG)
+    const ranks = new Map();
+    const inDeg = new Map();
+    const adj = new Map();
+    for (const n of state.nodes) { ranks.set(n.id, 0); inDeg.set(n.id, 0); adj.set(n.id, []); }
+    for (const e of state.edges) {
+      if (!state.nodeMap.has(e.from) || !state.nodeMap.has(e.to)) continue;
+      // Keep source ER tables cleanly in Rank 0 together so Sources stay grouped!
+      if (e.kind === 'ER') continue;
+      adj.get(e.from).push(e.to);
+      inDeg.set(e.to, inDeg.get(e.to) + 1);
+    }
+
+    const q = [];
+    for (const [id, d] of inDeg) if (d === 0) q.push(id);
+    while (q.length) {
+      const u = q.shift();
+      const ru = ranks.get(u);
+      for (const v of adj.get(u)) {
+        if (ranks.get(v) < ru + 1) ranks.set(v, ru + 1);
+        inDeg.set(v, inDeg.get(v) - 1);
+        if (inDeg.get(v) === 0) q.push(v);
+      }
+    }
+
+    const groups = new Map();
+    for (const n of state.nodes) {
+      const r = ranks.get(n.id) || 0;
+      if (!groups.has(r)) groups.set(r, []);
+      groups.get(r).push(n);
+    }
+
+    const sortedRanks = Array.from(groups.keys()).sort((a, b) => a - b);
+    state.rankGroups = [];
+
+    // Estimate each card height strictly from visible columns
+    const getCardHeight = (node) => {
+      if (state.mode === 'table') return 72;
+      const visCols = getVisibleColumns(node);
+      return 58 + Math.max(1, visCols.length) * 29 + 10;
+    };
+
+    // Place columns horizontally with exact heights; vertically center each column relative to the tallest
+    let maxColH = 0;
+    const colHeights = new Map();
+    for (const r of sortedRanks) {
+      const list = groups.get(r);
+      const totalH = list.reduce((acc, n) => acc + getCardHeight(n), 0) + Math.max(0, list.length - 1) * ROW_GAP;
+      colHeights.set(r, totalH);
+      if (totalH > maxColH) maxColH = totalH;
+    }
+
+    sortedRanks.forEach((r, colIdx) => {
+      const list = groups.get(r);
+      const colX = 48 + colIdx * (CARD_W + COL_GAP);
+      const totalH = colHeights.get(r);
+      let y = 64 + (maxColH - totalH) / 2;
+
+      for (const n of list) {
+        n.x = colX;
+        n.y = y;
+        n.h = getCardHeight(n);
+        n.rank = colIdx;
+        y += n.h + ROW_GAP;
+      }
+
+      const label = RANK_LABELS[colIdx] || `Layer ${colIdx + 1}`;
+      state.rankGroups.push({
+        rank: colIdx,
+        label,
+        x: colX - 16,
+        y: 44,
+        w: CARD_W + 32,
+        h: Math.max(maxColH, 120) + 40
+      });
+    });
+  }
+
+  function getVisibleColumns(node) {
+    if (state.colFilter === 'all') return node.columns;
+    if (state.colFilter === 'linked') {
+      return node.columns.filter(c => state.columnEdges.some(e =>
+        (e.fromTable === node.id && e.fromCol === c.name) || (e.toTable === node.id && e.toCol === c.name)
+      ));
+    }
+    if (state.colFilter === 'risk') {
+      return node.columns.filter(c => c.pii || c.drifted);
+    }
+    return node.columns;
+  }
+
+  /* =========================================================================
+     5. LINEAGE TRACE HELPERS
+     ========================================================================= */
+  function traceTableSubgraph(tableId) {
+    const nodes = new Set([tableId]);
+    const edges = new Set();
+    const uq = [tableId];
+    while (uq.length) {
+      const cur = uq.shift();
+      for (const e of state.edges) if (e.to === cur) { edges.add(`${e.from}->${e.to}`); if (!nodes.has(e.from)) { nodes.add(e.from); uq.push(e.from); } }
+    }
+    const dq = [tableId];
+    while (dq.length) {
+      const cur = dq.shift();
+      for (const e of state.edges) if (e.from === cur) { edges.add(`${e.from}->${e.to}`); if (!nodes.has(e.to)) { nodes.add(e.to); dq.push(e.to); } }
+    }
+    return { nodes, edges };
+  }
+
+  function traceColumnChain(tableId, colName) {
+    const nodes = new Set([tableId]);
+    const cols = new Set([`${tableId}.${colName}`]);
+    const colEdges = new Set();
+    const upList = [], downList = [];
+    const uq = [{ table: tableId, col: colName }];
+    while (uq.length) {
+      const cur = uq.shift();
+      for (const ce of state.columnEdges) {
+        if (ce.toTable === cur.table && ce.toCol === cur.col) {
+          colEdges.add(`${ce.fromTable}.${ce.fromCol}->${ce.toTable}.${ce.toCol}`);
+          nodes.add(ce.fromTable);
+          upList.push(ce);
+          const k = `${ce.fromTable}.${ce.fromCol}`;
+          if (!cols.has(k)) { cols.add(k); uq.push({ table: ce.fromTable, col: ce.fromCol }); }
+        }
+      }
+    }
+    const dq = [{ table: tableId, col: colName }];
+    while (dq.length) {
+      const cur = dq.shift();
+      for (const ce of state.columnEdges) {
+        if (ce.fromTable === cur.table && ce.fromCol === cur.col) {
+          colEdges.add(`${ce.fromTable}.${ce.fromCol}->${ce.toTable}.${ce.toCol}`);
+          nodes.add(ce.toTable);
+          downList.push(ce);
+          const k = `${ce.toTable}.${ce.toCol}`;
+          if (!cols.has(k)) { cols.add(k); dq.push({ table: ce.toTable, col: ce.toCol }); }
+        }
+      }
+    }
+    return { nodes, cols, colEdges, upList, downList };
+  }
+
+  /* =========================================================================
+     6. RENDERING: DOM BANDS + NODE CARDS + PIXEL-ACCURATE SVG WIRES
+     ========================================================================= */
+  const stage = document.getElementById('stage');
+  const bandsLayer = document.getElementById('bands-layer');
+  const nodesLayer = document.getElementById('nodes-layer');
+  const wiresSvg = document.getElementById('wires-svg');
+  const viewport = document.getElementById('viewport');
+
+  function applyTransform() {
+    stage.style.transform = `translate(${state.panX}px, ${state.panY}px) scale(${state.zoom})`;
+    document.getElementById('zoom-readout').textContent = `${Math.round(state.zoom * 100)}%`;
+  }
+
+  function fitToScreen() {
+    if (!state.rankGroups.length) return;
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const g of state.rankGroups) {
+      minX = Math.min(minX, g.x);
+      minY = Math.min(minY, g.y - 28);
+      maxX = Math.max(maxX, g.x + g.w);
+      maxY = Math.max(maxY, g.y + g.h);
+    }
+    const vw = viewport.clientWidth || window.innerWidth;
+    const vh = viewport.clientHeight || window.innerHeight - 54;
+    const padX = 48, padY = 44;
+    const scaleX = (vw - padX * 2) / Math.max(1, maxX - minX);
+    const scaleY = (vh - padY * 2) / Math.max(1, maxY - minY);
+    state.zoom = Math.max(0.42, Math.min(1.08, Math.min(scaleX, scaleY)));
+    state.panX = (vw - (maxX - minX) * state.zoom) / 2 - minX * state.zoom;
+    state.panY = (vh - (maxY - minY) * state.zoom) / 2 - minY * state.zoom;
+    applyTransform();
+  }
+
+  function nodeAccentBar(node) {
+    if (state.lens === 'sla') {
+      if (node.status === 'BREACH') return 'var(--err)';
+      if (node.status === 'AT_RISK' || node.status === 'DRIFT') return 'var(--warn)';
+      return 'var(--ok)';
+    }
+    if (state.lens === 'pii') {
+      if (node.columns.some(c => c.pii === 'EXPOSED')) return 'var(--err)';
+      if (node.columns.some(c => c.pii === 'HASHED')) return 'var(--warn)';
+      return 'var(--ok)';
+    }
+    if (state.lens === 'owner') return OWNER_COLORS[node.owner] || 'var(--accent)';
+    if (state.lens === 'cost') return node.cost >= 80 ? 'var(--err)' : node.cost >= 45 ? 'var(--warn)' : 'var(--ok)';
+    return ENGINE_COLORS[node.engine] || 'var(--accent)';
+  }
+
+  function nodeFooterText(node) {
+    if (state.lens === 'sla') return `${node.freshness}m / ${node.slaTarget}m SLA`;
+    if (state.lens === 'pii') {
+      const e = node.columns.filter(c => c.pii === 'EXPOSED').length;
+      const h = node.columns.filter(c => c.pii === 'HASHED').length;
+      return e ? `${e} exposed PII` : h ? `${h} hashed` : 'No PII';
+    }
+    if (state.lens === 'owner') return node.owner;
+    if (state.lens === 'cost') return `$${Number(node.cost || 0).toFixed(1)}/d`;
+    return `${node.rows} rows`;
+  }
+
+  function renderGraph() {
+    computeLayout();
+
+    // Update top HUD counts & filter pill
+    document.getElementById('header-stats').textContent = `${state.nodes.length} tables · ${state.columnEdges.length} column links`;
+    document.getElementById('col-filter-pill').classList.toggle('hidden', state.mode !== 'column' || state.lens !== 'default');
+    document.getElementById('col-filter-pill').classList.toggle('flex', state.mode === 'column' && state.lens === 'default');
+    renderOverlayLegend();
+
+    // Focus chip
+    const chip = document.getElementById('focus-chip');
+    if (state.selectedCol) {
+      chip.classList.remove('hidden'); chip.classList.add('flex');
+      document.getElementById('focus-chip-text').textContent = `Column trace: ${state.selectedCol.table}.${state.selectedCol.col}`;
+    } else if (state.selectedNodeId) {
+      chip.classList.remove('hidden'); chip.classList.add('flex');
+      document.getElementById('focus-chip-text').textContent = `Focused: ${state.selectedNodeId}`;
+    } else {
+      chip.classList.add('hidden'); chip.classList.remove('flex');
+    }
+
+    // 1. Subtle architectural rank bands
+    bandsLayer.innerHTML = state.rankGroups.map(g =>
+      `<div class="rank-band" style="left:${g.x}px; top:${g.y}px; width:${g.w}px; height:${g.h}px;">
+        <span class="rank-label">${g.label}</span>
+      </div>`
+    ).join('');
+
+    // Active trace state
+    const colTrace = (state.mode === 'column' && state.selectedCol) ? traceColumnChain(state.selectedCol.table, state.selectedCol.col) : null;
+    const tblTrace = (!colTrace && state.selectedNodeId) ? traceTableSubgraph(state.selectedNodeId) : null;
+
+    // 2. Render Table Cards
+    nodesLayer.innerHTML = state.nodes.map(node => {
+      const engCol = ENGINE_COLORS[node.engine] || '#38bdf8';
+      const accent = nodeAccentBar(node);
+      const isSel = state.selectedNodeId === node.id;
+      const dimmed = colTrace ? !colTrace.nodes.has(node.id) : (tblTrace ? !tblTrace.nodes.has(node.id) : false);
+      const inTrace = colTrace ? colTrace.nodes.has(node.id) : false;
+
+      let statusBadge = '';
+      if (node.status === 'BREACH') statusBadge = `<span class="engine-badge" style="background:rgba(244,63,94,0.18); color:var(--err);">SLA</span>`;
+      else if (node.status === 'DRIFT') statusBadge = `<span class="engine-badge" style="background:rgba(251,191,36,0.18); color:var(--warn);">DRIFT</span>`;
+      else if (node.status === 'AT_RISK' && state.lens === 'sla') statusBadge = `<span class="engine-badge" style="background:rgba(251,191,36,0.16); color:var(--warn);">RISK</span>`;
+
+      let colHtml = '';
+      if (state.mode === 'column') {
+        const cols = getVisibleColumns(node);
+        colHtml = `<div class="col-list">` + (cols.length ? cols.map(c => {
+          const cKey = `${node.id}.${c.name}`;
+          const isActiveCol = state.selectedCol && state.selectedCol.table === node.id && state.selectedCol.col === c.name;
+          const isTraced = colTrace && colTrace.cols.has(cKey);
+          const cDim = colTrace && !isTraced;
+          const tag = c.pii === 'EXPOSED' ? `<span class="h-1.5 w-1.5 rounded-full shrink-0" title="Exposed PII" style="background:var(--err);"></span>`
+                    : c.pii === 'HASHED' ? `<span class="h-1.5 w-1.5 rounded-full shrink-0" title="Hashed PII" style="background:var(--warn);"></span>`
+                    : c.drifted ? `<span class="h-1.5 w-1.5 rounded-full shrink-0" title="Schema drift" style="background:var(--warn);"></span>`
+                    : c.isPk ? `<span class="text-[9px] font-bold shrink-0" style="color:var(--accent);">PK</span>` : '';
+          const hasIn = state.columnEdges.some(e => e.toTable === node.id && e.toCol === c.name);
+          const hasOut = state.columnEdges.some(e => e.fromTable === node.id && e.fromCol === c.name);
+          return `<div class="col-row ${isActiveCol ? 'active' : isTraced ? 'traced' : ''} ${cDim ? 'dimmed' : ''}" data-table="${node.id}" data-col="${c.name}">
+            ${hasIn ? `<span class="col-port left"></span>` : ''}
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span class="truncate">${c.name}</span>
+              ${tag}
+            </div>
+            <span class="text-[10px] shrink-0" style="color:var(--ink-dim);">${c.type.replace(/\(.*\)/, '')}</span>
+            ${hasOut ? `<span class="col-port right"></span>` : ''}
+          </div>`;
+        }).join('') : `<div class="px-3 py-2 text-[11px]" style="color:var(--ink-dim);">No matching columns</div>`) + `</div>`;
+      }
+
+      return `<div class="node-card ${state.mode === 'column' ? 'expanded' : ''} ${isSel ? 'selected' : ''} ${inTrace && !isSel ? 'in-trace-focus' : ''} ${dimmed ? 'dimmed' : ''} ${node.status === 'BREACH' ? 'breach' : node.status === 'DRIFT' ? 'drift' : ''}"
+        data-node="${node.id}"
+        style="left:${node.x}px; top:${node.y}px; width:${CARD_W}px; border-top: 2.5px solid ${accent};">
+        <div class="node-header">
+          <div class="node-top-row">
+            <span class="engine-badge" style="background:${engCol}22; color:${engCol};">${node.engine}</span>
+            ${statusBadge || `<span class="font-mono text-[10px]" style="color:var(--ink-dim);">${node.columns.length} cols</span>`}
+          </div>
+          <div class="node-name" title="${node.fullName}">${node.id}</div>
+          <div class="node-meta">
+            <span>${nodeFooterText(node)}</span>
+            ${state.lens === 'default' && state.mode === 'table' ? `<span>${node.owner}</span>` : ''}
+          </div>
+        </div>
+        ${colHtml}
+      </div>`;
+    }).join('');
+
+    // Wire click events
+    nodesLayer.querySelectorAll('.node-card').forEach(card => {
+      card.addEventListener('click', (e) => {
+        if (e.target.closest('.col-row')) return;
+        e.stopPropagation();
+        const id = card.dataset.node;
+        state.selectedCol = null;
+        state.selectedNodeId = (state.selectedNodeId === id ? null : id);
+        renderGraph();
+        if (state.selectedNodeId) openInspector(id, 'lineage');
+        else closeInspector();
+      });
+    });
+
+    nodesLayer.querySelectorAll('.col-row').forEach(row => {
+      row.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const table = row.dataset.table, col = row.dataset.col;
+        if (state.selectedCol && state.selectedCol.table === table && state.selectedCol.col === col) {
+          state.selectedCol = null;
+        } else {
+          state.selectedCol = { table, col };
+          state.selectedNodeId = table;
+          openInspector(table, 'lineage');
+        }
+        renderGraph();
+      });
+    });
+
+    // 3. Draw pixel-accurate SVG Bezier wires right after DOM layout
+    requestAnimationFrame(() => drawWires(colTrace, tblTrace));
+  }
+
+  function drawWires(colTrace, tblTrace) {
+    let paths = '';
+    let labels = '';
+
+    if (state.mode === 'table') {
+      for (const e of state.edges) {
+        const a = state.nodeMap.get(e.from), b = state.nodeMap.get(e.to);
+        if (!a || !b) continue;
+        const sameCol = Math.abs(a.x - b.x) < 10;
+        let x1, y1, x2, y2, d;
+        if (sameCol) {
+          // Vertical clean arc inside Sources column for ER FKs
+          x1 = a.x + CARD_W;
+          y1 = a.y + 38;
+          x2 = b.x + CARD_W;
+          y2 = b.y + 38;
+          const bulge = 32;
+          d = `M ${x1} ${y1} C ${x1 + bulge} ${y1}, ${x2 + bulge} ${y2}, ${x2} ${y2}`;
+        } else {
+          x1 = a.x + CARD_W;
+          y1 = a.y + 38;
+          x2 = b.x;
+          y2 = b.y + 38;
+          const dx = Math.max(46, Math.abs(x2 - x1) * 0.48);
+          d = `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
+        }
+
+        const key = `${e.from}->${e.to}`;
+        const isActive = tblTrace && tblTrace.edges.has(key);
+        const isDim = tblTrace && !isActive;
+        const isBreach = state.lens === 'sla' && (b.status === 'BREACH' || b.status === 'AT_RISK');
+        const isPii = state.lens === 'pii' && ((e.from === 'users' && e.to === 'dim_users') || b.columns.some(c => c.pii === 'EXPOSED'));
+
+        let cls = 'wire-path';
+        if (isDim) cls += ' dimmed';
+        else if (isBreach) cls += ' breach';
+        else if (isPii) cls += ' pii-exposed';
+        else if (isActive) cls += ' active';
+
+        paths += `<path class="${cls}" d="${d}" />`;
+
+        // Small ER badge only when focused or on ER edge (clean, subtle)
+        if (e.kind === 'ER' && (!tblTrace || isActive)) {
+          const lx = x1 + 32, ly = (y1 + y2) / 2;
+          labels += `<g>
+            <rect class="wire-label-bg" x="${lx - 13}" y="${ly - 8}" width="26" height="16" rx="5" />
+            <text class="wire-label-text" x="${lx}" y="${ly + 0.5}">${e.cardinality || '1:N'}</text>
+          </g>`;
+        }
+      }
+    } else {
+      // COLUMN LINEAGE MODE: snap wires to exact column row DOM offsets!
+      const rowPos = new Map();
+      nodesLayer.querySelectorAll('.node-card').forEach(cardEl => {
+        const tid = cardEl.dataset.node;
+        const node = state.nodeMap.get(tid);
+        if (!node) return;
+        cardEl.querySelectorAll('.col-row').forEach(rowEl => {
+          const cy = node.y + rowEl.offsetTop + rowEl.offsetHeight / 2;
+          rowPos.set(`${tid}.${rowEl.dataset.col}`, {
+            lx: node.x,
+            rx: node.x + CARD_W,
+            y: cy
+          });
+        });
+      });
+
+      for (const ce of state.columnEdges) {
+        const pa = rowPos.get(`${ce.fromTable}.${ce.fromCol}`);
+        const pb = rowPos.get(`${ce.toTable}.${ce.toCol}`);
+        if (!pa || !pb) continue;
+
+        const key = `${ce.fromTable}.${ce.fromCol}->${ce.toTable}.${ce.toCol}`;
+        const isActive = colTrace && colTrace.colEdges.has(key);
+        const isDim = colTrace ? !isActive : (tblTrace ? !(tblTrace.nodes.has(ce.fromTable) && tblTrace.nodes.has(ce.toTable)) : false);
+
+        const sameCol = Math.abs(pa.lx - pb.lx) < 10;
+        let x1, y1, x2, y2, d, mx, my;
+        if (sameCol) {
+          x1 = pa.rx; y1 = pa.y; x2 = pb.rx; y2 = pb.y;
+          d = `M ${x1} ${y1} C ${x1 + 36} ${y1}, ${x2 + 36} ${y2}, ${x2} ${y2}`;
+          mx = x1 + 27; my = (y1 + y2) / 2;
+        } else {
+          x1 = pa.rx; y1 = pa.y; x2 = pb.lx; y2 = pb.y;
+          const dx = Math.max(44, Math.abs(x2 - x1) * 0.5);
+          d = `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
+          mx = (x1 + x2) / 2; my = (y1 + y2) / 2;
+        }
+
+        let cls = 'wire-path';
+        const isHashed = ce.transform === 'HASH';
+        if (isDim) cls += ' dimmed';
+        else if (state.lens === 'pii' && isHashed) cls += ' pii-hashed';
+        else if (state.lens === 'pii' && state.nodeMap.get(ce.fromTable)?.columns.find(c => c.name === ce.fromCol)?.pii === 'EXPOSED') cls += ' pii-exposed';
+        else if (isActive) cls += ' active';
+
+        paths += `<path class="${cls}" d="${d}" ${!isActive && !colTrace && state.lens === 'default' ? 'stroke-opacity="0.65"' : ''} />`;
+
+        // Show crisp transform tag ONLY on active traced wires (zero clutter at rest!)
+        if (isActive && ce.transform && ce.transform !== 'DIRECT') {
+          const txt = ce.transform === 'HASH' ? 'SHA256' : ce.transform;
+          const tw = txt.length * 6.4 + 12;
+          labels += `<g>
+            <rect class="wire-label-bg" x="${mx - tw / 2}" y="${my - 8.5}" width="${tw}" height="17" rx="5" />
+            <text class="wire-label-text" x="${mx}" y="${my + 0.5}">${txt}</text>
+          </g>`;
+        }
+      }
+    }
+
+    wiresSvg.innerHTML = paths + labels;
+  }
+
+  function renderOverlayLegend() {
+    const el = document.getElementById('overlay-legend');
+    if (state.lens === 'default') { el.classList.add('hidden'); el.classList.remove('flex'); return; }
+    el.classList.remove('hidden'); el.classList.add('flex');
+    const dot = (c, t) => `<span class="flex items-center gap-1.5"><span class="h-2 w-2 rounded-full" style="background:${c};"></span>${t}</span>`;
+    if (state.lens === 'sla') el.innerHTML = dot('var(--ok)','Healthy') + dot('var(--warn)','At Risk / Drift') + dot('var(--err)','SLA Breach');
+    else if (state.lens === 'pii') el.innerHTML = dot('var(--err)','Exposed PII') + dot('var(--warn)','Hashed / Masked') + dot('var(--ok)','Clean');
+    else if (state.lens === 'cost') el.innerHTML = dot('var(--ok)','< $45/d') + dot('var(--warn)','$45–80/d') + dot('var(--err)','> $80/d');
+    else el.innerHTML = Object.entries(OWNER_COLORS).slice(0,4).map(([k,v]) => dot(v, k)).join('');
+  }
+
+  /* =========================================================================
+     7. SMOOTH 2D PAN & ZOOM (Strictly directional, NO 3D spin)
+     ========================================================================= */
+  let dragging = false, startX = 0, startY = 0, origPanX = 0, origPanY = 0, moved = false;
+
+  viewport.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('.node-card') || e.target.closest('button') || e.target.closest('.floating-pill')) return;
+    dragging = true; moved = false;
+    startX = e.clientX; startY = e.clientY;
+    origPanX = state.panX; origPanY = state.panY;
+    viewport.setPointerCapture(e.pointerId);
+  });
+
+  viewport.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    const dx = e.clientX - startX, dy = e.clientY - startY;
+    if (Math.abs(dx) + Math.abs(dy) > 3) moved = true;
+    state.panX = origPanX + dx;
+    state.panY = origPanY + dy;
+    applyTransform();
+  });
+
+  viewport.addEventListener('pointerup', () => {
+    if (dragging && !moved) {
+      state.selectedNodeId = null;
+      state.selectedCol = null;
+      closeInspector();
+      renderGraph();
+    }
+    dragging = false;
+  });
+
+  viewport.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const rect = viewport.getBoundingClientRect();
+    const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+    const factor = e.deltaY > 0 ? 0.90 : 1.11;
+    const nextZoom = Math.max(0.35, Math.min(2.2, state.zoom * factor));
+    const ratio = nextZoom / state.zoom;
+    state.panX = mx - (mx - state.panX) * ratio;
+    state.panY = my - (my - state.panY) * ratio;
+    state.zoom = nextZoom;
+    applyTransform();
+  }, { passive: false });
+
+  document.getElementById('zoom-in').addEventListener('click', () => { state.zoom = Math.min(2.2, state.zoom * 1.18); applyTransform(); });
+  document.getElementById('zoom-out').addEventListener('click', () => { state.zoom = Math.max(0.35, state.zoom * 0.84); applyTransform(); });
+  document.getElementById('zoom-fit').addEventListener('click', fitToScreen);
+  window.addEventListener('resize', fitToScreen);
+
+  function focusNodeInView(id) {
+    const n = state.nodeMap.get(id); if (!n) return;
+    const vw = viewport.clientWidth, vh = viewport.clientHeight;
+    state.panX = vw * 0.42 - (n.x + CARD_W / 2) * state.zoom;
+    state.panY = vh * 0.48 - (n.y + n.h / 2) * state.zoom;
+    applyTransform();
+  }
+
+  /* =========================================================================
+     8. INSPECTOR DRAWER
+     ========================================================================= */
+  function openInspector(id, tab) {
+    state.selectedNodeId = id;
+    if (tab) state.inspectorTab = tab;
+    const el = document.getElementById('inspector');
+    el.classList.remove('hidden'); el.classList.add('flex');
+    renderInspector();
+  }
+  function closeInspector() {
+    const el = document.getElementById('inspector');
+    el.classList.add('hidden'); el.classList.remove('flex');
+  }
+  document.getElementById('insp-close').addEventListener('click', () => {
+    state.selectedNodeId = null; state.selectedCol = null;
+    closeInspector(); renderGraph();
+  });
+
+  function highlightSql(code) {
+    return String(code||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+      .replace(/(--[^\n]*)/g,'<span class="sql-com">$1</span>')
+      .replace(/('(?:''|[^'])*')/g,'<span class="sql-str">$1</span>')
+      .replace(/\b(CREATE|OR|REPLACE|TABLE|VIEW|AS|WITH|SELECT|FROM|LEFT|RIGHT|INNER|FULL|JOIN|ON|WHERE|GROUP|BY|PRIMARY|KEY|REFERENCES|NOT|NULL)\b/gi,'<span class="sql-kw">$1</span>')
+      .replace(/\b(SHA256|SUM|COUNT|AVG|MIN|MAX|COALESCE|ROUND|LOWER|DATEDIFF|DATE_TRUNC)\b/gi,'<span class="sql-fn">$1</span>');
+  }
+
+  function renderInspector() {
+    const node = state.nodeMap.get(state.selectedNodeId); if (!node) return;
+    const ec = ENGINE_COLORS[node.engine] || '#38bdf8';
+    const bEl = document.getElementById('insp-badge');
+    bEl.textContent = node.engine; bEl.style.background = ec + '22'; bEl.style.color = ec;
+
+    const stEl = document.getElementById('insp-status');
+    stEl.textContent = node.status;
+    const sc = node.status === 'BREACH' ? 'var(--err)' : (node.status === 'DRIFT' || node.status === 'AT_RISK') ? 'var(--warn)' : 'var(--ok)';
+    stEl.style.background = 'var(--surface-hover)'; stEl.style.color = sc;
+
+    document.getElementById('insp-title').textContent = node.id;
+    document.getElementById('insp-sub').textContent = `${node.fullName} · ${node.owner} · $${Number(node.cost).toFixed(1)}/d`;
+
+    document.querySelectorAll('[data-itab]').forEach(b => b.classList.toggle('active', b.dataset.itab === state.inspectorTab));
+    const body = document.getElementById('insp-body');
+
+    if (state.inspectorTab === 'lineage') {
+      let html = '';
+      if (state.selectedCol && state.selectedCol.table === node.id) {
+        const colObj = node.columns.find(c => c.name === state.selectedCol.col);
+        const tr = traceColumnChain(node.id, state.selectedCol.col);
+        html += `<div class="rounded-xl p-3 space-y-2" style="background: var(--accent-soft); border: 1px solid var(--accent-line);">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-mono font-semibold" style="color:var(--accent);">${node.id}.${state.selectedCol.col}</span>
+            <span class="font-mono text-[10px]" style="color:var(--ink-muted);">${colObj?.type || ''}</span>
+          </div>
+          ${colObj?.expr ? `<div class="font-mono text-[10.5px] rounded-lg px-2 py-1.5" style="background:var(--surface); border:1px solid var(--border);">${colObj.expr}</div>` : ''}
+          <div class="text-[10.5px]" style="color:var(--ink-muted);">
+            <strong>${tr.upList.length}</strong> direct upstream · <strong>${tr.downList.length}</strong> downstream
+          </div>
+        </div>`;
+      }
+
+      if (node.activeError) {
+        html += `<div class="rounded-xl p-2.5 text-[11px]" style="background:rgba(244,63,94,0.12); border:1px solid rgba(244,63,94,0.35); color:var(--err);">${node.activeError}</div>`;
+      }
+
+      html += `<div class="space-y-1">
+        <div class="text-[11px] font-semibold mb-1.5" style="color:var(--ink-muted);">Columns (${node.columns.length}) — click to trace</div>`;
+      for (const c of node.columns) {
+        const isAct = state.selectedCol && state.selectedCol.table === node.id && state.selectedCol.col === c.name;
+        const ups = state.columnEdges.filter(e => e.toTable === node.id && e.toCol === c.name);
+        const dns = state.columnEdges.filter(e => e.fromTable === node.id && e.fromCol === c.name);
+        html += `<div class="rounded-xl p-2 cursor-pointer" data-icol="${c.name}" style="background:${isAct?'var(--accent-soft)':'var(--surface-hover)'}; border:1px solid ${isAct?'var(--accent-line)':'var(--border)'};">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-mono font-semibold truncate">${c.name} ${c.pii==='EXPOSED'?'<span style="color:var(--err);font-size:9px;">PII</span>':c.pii==='HASHED'?'<span style="color:var(--warn);font-size:9px;">HASH</span>':c.drifted?'<span style="color:var(--warn);font-size:9px;">DRIFT</span>':''}</span>
+            <span class="font-mono text-[10px]" style="color:var(--ink-dim);">${c.type}</span>
+          </div>
+          ${(ups.length || dns.length) ? `<div class="mt-1.5 flex flex-wrap gap-1">
+            ${ups.map(u=>`<button class="rounded px-1.5 py-0.5 font-mono text-[9.5px] border-0 cursor-pointer" data-jump="${u.fromTable}:${u.fromCol}" style="background:var(--surface); color:var(--accent);">← ${u.fromTable}.${u.fromCol}</button>`).join('')}
+            ${dns.map(d=>`<button class="rounded px-1.5 py-0.5 font-mono text-[9.5px] border-0 cursor-pointer" data-jump="${d.toTable}:${d.toCol}" style="background:var(--surface); color:var(--ok);">→ ${d.toTable}.${d.toCol}</button>`).join('')}
+          </div>` : ''}
+        </div>`;
+      }
+      html += `</div>`;
+      body.innerHTML = html;
+
+      body.querySelectorAll('[data-icol]').forEach(el => el.addEventListener('click', (e) => {
+        if (e.target.closest('[data-jump]')) return;
+        setMode('column');
+        state.selectedCol = { table: node.id, col: el.dataset.icol };
+        renderGraph(); renderInspector();
+      }));
+      body.querySelectorAll('[data-jump]').forEach(el => el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const [t, c] = el.dataset.jump.split(':');
+        setMode('column');
+        state.selectedCol = { table: t, col: c };
+        state.selectedNodeId = t;
+        renderGraph(); openInspector(t, 'lineage'); focusNodeInView(t);
+      }));
+    } else if (state.inspectorTab === 'sql') {
+      let html = '';
+      if (node.schemaDiff?.length) {
+        html += `<div class="rounded-xl p-2.5 space-y-1" style="background:rgba(251,191,36,0.10); border:1px solid rgba(251,191,36,0.35);">
+          <div class="font-semibold text-[11px]" style="color:var(--warn);">Schema Diff (${node.schemaDiff.length})</div>
+          ${node.schemaDiff.map(d => d.kind==='RENAMED'
+            ? `<div class="font-mono text-[10.5px]"><span style="color:var(--err);">- ${d.from}</span> → <span style="color:var(--ok);">+ ${d.to}</span></div>`
+            : d.kind==='ADDED'
+            ? `<div class="font-mono text-[10.5px]" style="color:var(--ok);">+ ${d.col} (${d.toType})</div>`
+            : `<div class="font-mono text-[10.5px]" style="color:var(--err);">- ${d.col}</div>`).join('')}
+        </div>`;
+      }
+      html += `<pre class="studio-scroll m-0 rounded-xl p-3 font-mono text-[10.5px] leading-relaxed whitespace-pre-wrap break-words" style="background:var(--code-bg); border:1px solid var(--border);">${highlightSql(node.sql)}</pre>`;
+      body.innerHTML = html;
+    } else {
+      const evs = state.openLineageEvents.filter(ev => [...(ev.inputs||[]), ...(ev.outputs||[])].some(d => shortName(d.name) === node.id));
+      body.innerHTML = evs.length ? evs.map((ev, i) => `
+        <details class="rounded-xl overflow-hidden" style="background:var(--surface-hover); border:1px solid var(--border);" ${i===0?'open':''}>
+          <summary class="px-3 py-2 cursor-pointer flex items-center justify-between gap-2 text-[11px]">
+            <span class="font-mono font-semibold" style="color:${ev.eventType==='FAIL'?'var(--err)':'var(--ok)'};">${ev.eventType}</span>
+            <span class="font-mono truncate" style="color:var(--ink-muted);">${ev.job?.name || ''}</span>
+          </summary>
+          <pre class="studio-scroll m-0 p-2.5 font-mono text-[10px] overflow-x-auto" style="background:var(--code-bg); border-top:1px solid var(--border); color:var(--ink-muted);">${JSON.stringify(ev, null, 2)}</pre>
+        </details>
+      `).join('') : `<div class="rounded-xl p-4 text-center" style="background:var(--surface-hover); color:var(--ink-dim);">No OpenLineage events for ${node.id} yet.</div>`;
+    }
+  }
+
+  document.querySelectorAll('[data-itab]').forEach(b => b.addEventListener('click', () => { state.inspectorTab = b.dataset.itab; renderInspector(); }));
+
+  /* =========================================================================
+     9. DATA LOADING, OPENLINEAGE INGESTION & SCENARIOS
+     ========================================================================= */
+  function applyParsedSql(sqlText, merge = false) {
+    const res = parseSqlScript(sqlText);
+    if (!merge) { state.nodes = []; state.nodeMap.clear(); state.edges = []; state.columnEdges = []; state.rawSql = sqlText; }
+    else { state.rawSql += '\n\n' + sqlText; }
+
+    const diffs = [];
+    for (const pt of res.tables) {
+      const ex = state.nodeMap.get(pt.id);
+      if (ex) {
+        const d = computeSchemaDiff(ex.columns, pt.columns);
+        Object.assign(ex, { columns:pt.columns, sql:pt.sql, engine:pt.engine, tier:pt.tier, owner:pt.owner, sla:pt.sla, cost:pt.cost, fullName:pt.fullName });
+        if (d.length) { ex.schemaDiff = d; ex.status = 'DRIFT'; diffs.push({ table:pt.id, diffs:d }); }
+      } else {
+        const sm = SEED_METRICS[pt.id] || { rows:'—', freshness:5, sla:parseInt(pt.sla,10)||30 };
+        const n = { ...pt, rows:sm.rows, freshness:sm.freshness, slaTarget:sm.sla, status:'HEALTHY', schemaDiff:[], x:0, y:0, h:72 };
+        state.nodes.push(n); state.nodeMap.set(n.id, n);
+      }
+    }
+    const eSet = new Set(state.edges.map(e=>`${e.from}->${e.to}`));
+    for (const e of res.edges) if (state.nodeMap.has(e.from)&&state.nodeMap.has(e.to)&&!eSet.has(`${e.from}->${e.to}`)) { state.edges.push(e); eSet.add(`${e.from}->${e.to}`); }
+    const rep = new Set(res.tables.map(t=>t.id));
+    if (merge) state.columnEdges = state.columnEdges.filter(c => !rep.has(c.toTable));
+    const cSet = new Set(state.columnEdges.map(c=>`${c.fromTable}.${c.fromCol}->${c.toTable}.${c.toCol}`));
+    for (const c of res.columnEdges) { const k=`${c.fromTable}.${c.fromCol}->${c.toTable}.${c.toCol}`; if(!cSet.has(k)){ state.columnEdges.push(c); cSet.add(k); } }
+    renderGraph();
+    return { res, diffs };
+  }
+
+  function propagateFail(rootIds) {
+    const q = [...rootIds], vis = new Set(rootIds);
+    while (q.length) {
+      const cur = q.shift();
+      for (const e of state.edges) if (e.from === cur && !vis.has(e.to)) {
+        vis.add(e.to); const n = state.nodeMap.get(e.to); if (n) n.status = 'AT_RISK'; q.push(e.to);
+      }
+    }
+  }
+
+  function ingestOpenLineage(raw, source = 'manual') {
+    let evs = []; const warnings = [];
+    try { const p = typeof raw === 'string' ? JSON.parse(raw.trim()) : raw; evs = Array.isArray(p) ? p : [p]; }
+    catch { String(raw||'').split(/\r?\n/).filter(Boolean).forEach((l,i) => { try { evs.push(JSON.parse(l)); } catch(err){ warnings.push(`Line ${i+1}: ${err.message}`); } }); }
+
+    let count = 0; const diffs = [];
+    for (const ev of evs) {
+      if (!ev || typeof ev !== 'object') continue;
+      const et = String(ev.eventType || 'COMPLETE').toUpperCase();
+      if (ev.job?.facets?.sql?.query) {
+        const sr = parseSqlScript(ev.job.facets.sql.query);
+        for (const ce of sr.columnEdges) if (!state.columnEdges.some(x=>x.fromTable===ce.fromTable&&x.fromCol===ce.fromCol&&x.toTable===ce.toTable&&x.toCol===ce.toCol)) state.columnEdges.push(ce);
+      }
+      const ensure = (ds, isOut) => {
+        const id = shortName(ds.name || 'dataset');
+        let n = state.nodeMap.get(id);
+        if (!n) {
+          n = { id, fullName:ds.name||id, tier:'Z3', engine:'SQL', owner:ev.job?.facets?.ownership?.owners?.[0]?.name||'growth-data', sla:'30m', slaTarget:30, freshness:2, cost:25, rows:'—', sql:ev.job?.facets?.sql?.query||`-- OpenLineage: ${ev.job?.name}`, columns:[], status:'HEALTHY', schemaDiff:[], x:0, y:0, h:72 };
+          state.nodes.push(n); state.nodeMap.set(id, n);
+        }
+        const fields = ds.facets?.schema?.fields;
+        if (Array.isArray(fields) && fields.length) {
+          const inc = fields.map(f => ({ name:normIdent(f.name), type:String(f.type||'STRING').toUpperCase(), pii:PII_PATTERNS.test(f.name)?'EXPOSED':null }));
+          if (n.columns.length) {
+            const d = computeSchemaDiff(n.columns, inc);
+            if (d.length) { n.schemaDiff = d; n.status = 'DRIFT'; diffs.push({ table:id, diffs:d }); }
+          }
+          n.columns = inc.map(ic => { const o = n.columns.find(c=>c.name===ic.name); return o ? {...o, ...ic, pii:o.pii||ic.pii} : ic; });
+        }
+        const cl = ds.facets?.columnLineage?.fields;
+        if (cl) for (const [oc, def] of Object.entries(cl)) for (const inf of (def.inputFields||[])) {
+          const ft = shortName(inf.name), fc = normIdent(inf.field), ot = normIdent(oc);
+          if (!state.columnEdges.some(x=>x.fromTable===ft&&x.fromCol===fc&&x.toTable===id&&x.toCol===ot)) {
+            state.columnEdges.push({ fromTable:ft, fromCol:fc, toTable:id, toCol:ot, transform:/MASK|HASH/i.test(def.transformationType||'')?'HASH':'DIRECT' });
+          }
+        }
+        if (isOut && (et === 'FAIL' || et === 'ABORT')) n.status = 'BREACH';
+        return n;
+      };
+      const ins = (ev.inputs||[]).map(d => ensure(d, false));
+      const outs = (ev.outputs||[]).map(d => ensure(d, true));
+      for (const a of ins) for (const b of outs) if (a.id!==b.id && !state.edges.some(e=>e.from===a.id&&e.to===b.id)) state.edges.push({ from:a.id, to:b.id, kind:'FLOW', cardinality:'' });
+      if (et === 'FAIL' || et === 'ABORT') propagateFail(outs.map(n=>n.id));
+      state.openLineageEvents.unshift({ ...ev, _source: source });
+      count++;
+    }
+    renderGraph(); renderOlLog();
+    if (state.selectedNodeId) renderInspector();
+    return { count, warnings, diffs };
+  }
+
+  /* =========================================================================
+     10. CONTROLS: MODE, LENS, FILTER, WORKBENCH, SCENARIOS, SEARCH, THEME
+     ========================================================================= */
+  function showToast(msg, color = 'var(--ok)') {
+    const t = document.getElementById('toast');
+    document.getElementById('toast-msg').textContent = msg;
+    document.getElementById('toast-dot').style.background = color;
+    t.classList.remove('hidden'); t.classList.add('flex');
+    clearTimeout(showToast._id);
+    showToast._id = setTimeout(() => { t.classList.add('hidden'); t.classList.remove('flex'); }, 2800);
+  }
+
+  function setMode(mode) {
+    state.mode = mode;
+    document.getElementById('mode-table').classList.toggle('active', mode === 'table');
+    document.getElementById('mode-table').setAttribute('aria-selected', mode === 'table');
+    document.getElementById('mode-column').classList.toggle('active', mode === 'column');
+    document.getElementById('mode-column').setAttribute('aria-selected', mode === 'column');
+    renderGraph();
+    fitToScreen();
+  }
+  document.getElementById('mode-table').addEventListener('click', () => setMode('table'));
+  document.getElementById('mode-column').addEventListener('click', () => setMode('column'));
+
+  document.getElementById('lens-select').addEventListener('change', (e) => {
+    state.lens = e.target.value;
+    renderGraph();
+  });
+
+  document.querySelectorAll('[data-colfilter]').forEach(btn => btn.addEventListener('click', () => {
+    state.colFilter = btn.dataset.colfilter;
+    document.querySelectorAll('[data-colfilter]').forEach(b => b.classList.toggle('active', b === btn));
+    renderGraph();
+  }));
+
+  document.getElementById('focus-chip-clear').addEventListener('click', () => {
+    state.selectedCol = null; state.selectedNodeId = null; closeInspector(); renderGraph();
+  });
+
+  // Workbench Modal
+  const wbModal = document.getElementById('workbench-modal');
+  const openWb = (tab = 'sql') => { wbModal.classList.remove('hidden'); wbModal.classList.add('flex'); switchWTab(tab); };
+  const closeWb = () => { wbModal.classList.add('hidden'); wbModal.classList.remove('flex'); };
+  const switchWTab = (tab) => {
+    state.workbenchTab = tab;
+    document.querySelectorAll('[data-wtab]').forEach(b => b.classList.toggle('active', b.dataset.wtab === tab));
+    ['sql','ol','live'].forEach(t => document.getElementById(`wtab-${t}`).classList.toggle('hidden', t !== tab));
+    if (tab === 'ol') renderOlLog();
+  };
+  document.getElementById('btn-workbench').addEventListener('click', () => openWb('sql'));
+  document.getElementById('wb-close').addEventListener('click', closeWb);
+  document.querySelectorAll('[data-wtab]').forEach(b => b.addEventListener('click', () => switchWTab(b.dataset.wtab)));
+  wbModal.addEventListener('click', (e) => { if (e.target === wbModal) closeWb(); });
+
+  // Scenario shortcuts
+  document.getElementById('scen-healthy').addEventListener('click', () => {
+    applyParsedSql(DATAFLIX_SQL, false);
+    state.lens = 'default'; document.getElementById('lens-select').value = 'default';
+    state.selectedCol = null; state.selectedNodeId = null; closeInspector(); closeWb(); fitToScreen();
+    showToast('Reset to healthy Dataflix pipeline');
+  });
+  document.getElementById('scen-drift').addEventListener('click', () => {
+    applyParsedSql(DATAFLIX_SQL, false);
+    applyParsedSql(PRESET_SQL.drift, true);
+    setMode('column'); state.selectedCol = { table:'watch_events', col:'duration_sec' };
+    state.selectedNodeId = 'watch_events'; closeWb(); openInspector('watch_events', 'sql'); focusNodeInView('watch_events');
+    showToast('Schema drift detected: watch_ms → duration_sec', 'var(--warn)');
+  });
+  document.getElementById('scen-sla').addEventListener('click', () => {
+    applyParsedSql(DATAFLIX_SQL, false);
+    ingestOpenLineage({
+      eventType:'FAIL', eventTime:new Date().toISOString(),
+      run:{ runId:'sla-fail-404', facets:{ errorMessage:{ message:'watch_ms missing after schema drift' } } },
+      job:{ namespace:'dataflix.prod', name:'sql.fct_watch_sessions' },
+      inputs:[{ namespace:'dataflix.prod', name:'silver.stg_watch_events' }],
+      outputs:[{ namespace:'dataflix.prod', name:'silver.fct_watch_sessions' }]
+    }, 'scenario');
+    state.lens = 'sla'; document.getElementById('lens-select').value = 'sla';
+    setMode('table'); state.selectedNodeId = 'fct_watch_sessions'; closeWb(); openInspector('fct_watch_sessions', 'lineage'); fitToScreen();
+    showToast('SLA breach cascaded from fct_watch_sessions', 'var(--err)');
+  });
+  document.getElementById('scen-pii').addEventListener('click', () => {
+    applyParsedSql(DATAFLIX_SQL, false);
+    state.lens = 'pii'; document.getElementById('lens-select').value = 'pii';
+    setMode('column'); state.selectedCol = { table:'users', col:'email' };
+    state.selectedNodeId = 'dim_users'; closeWb(); openInspector('dim_users', 'lineage'); fitToScreen();
+    showToast('Tracing PII: users.email → SHA256 → dim_users.email_hash', 'var(--warn)');
+  });
+
+  // SQL tab wiring
+  const sqlEditor = document.getElementById('sql-editor');
+  sqlEditor.value = DATAFLIX_SQL;
+  function renderSqlDiag(res) {
+    document.getElementById('sql-summary').textContent = `${res.tables.length} tables · ${res.edges.length} edges · ${res.columnEdges.length} col links (${res.tokenCount} tokens)`;
+    const badge = document.getElementById('sql-diag-badge');
+    badge.textContent = res.errors.length ? `${res.errors.length} error(s)` : `${res.warnings.length} warn · OK`;
+    badge.style.color = res.errors.length ? 'var(--err)' : 'var(--ok)';
+    document.getElementById('sql-diag-list').innerHTML = [
+      ...res.warnings.map(w => `<div class="rounded-lg p-2 font-mono" style="background:rgba(251,191,36,0.12); color:var(--warn);">WARN: ${w}</div>`),
+      ...res.tables.map(t => `<div class="rounded-lg p-2" style="background:var(--surface-hover); border:1px solid var(--border);">
+        <div class="flex justify-between font-mono"><span class="font-semibold">${t.id}</span><span style="color:var(--ink-dim);">${t.engine} · ${t.columns.length}c</span></div>
+        <div class="text-[10px] font-mono mt-0.5" style="color:var(--ink-muted);">${t.upstreams.length ? '← ' + t.upstreams.join(', ') : 'Source DDL'}</div>
+      </div>`)
+    ].join('');
+  }
+  document.getElementById('sql-preset').addEventListener('change', (e) => {
+    sqlEditor.value = PRESET_SQL[e.target.value] || '';
+    document.getElementById('sql-merge').checked = (e.target.value === 'drift' || e.target.value === 'fraud' || e.target.value === 'custom');
+    renderSqlDiag(parseSqlScript(sqlEditor.value));
+  });
+  document.getElementById('sql-file').addEventListener('change', (e) => {
+    const f = e.target.files?.[0]; if (!f) return;
+    const r = new FileReader(); r.onload = () => { sqlEditor.value = String(r.result||''); renderSqlDiag(parseSqlScript(sqlEditor.value)); }; r.readAsText(f);
+  });
+  document.getElementById('btn-sql-inspect').addEventListener('click', () => renderSqlDiag(parseSqlScript(sqlEditor.value)));
+  document.getElementById('btn-sql-apply').addEventListener('click', () => {
+    const { res, diffs } = applyParsedSql(sqlEditor.value, document.getElementById('sql-merge').checked);
+    renderSqlDiag(res); closeWb(); fitToScreen();
+    showToast(diffs.length ? `Updated graph · Drift on ${diffs[0].table}` : `Rendered ${res.tables.length} tables from SQL`, diffs.length ? 'var(--warn)' : 'var(--ok)');
+  });
+
+  // OpenLineage tab wiring
+  const olEditor = document.getElementById('ol-editor');
+  const OL_SAMPLES = {
+    ok: JSON.stringify({ eventType:'COMPLETE', eventTime:new Date().toISOString(), run:{runId:'run-101'}, job:{namespace:'dataflix.prod',name:'dbt.mart_retention_pulse',facets:{sql:{query:'CREATE TABLE gold.mart_retention_pulse AS SELECT user_id, mrr_usd, watch_sec_7d FROM gold.ml_churn_features'}}}, inputs:[{namespace:'dataflix.prod',name:'gold.ml_churn_features'}], outputs:[{namespace:'dataflix.prod',name:'gold.mart_retention_pulse',facets:{schema:{fields:[{name:'user_id',type:'BIGINT'},{name:'mrr_usd',type:'DECIMAL(10,2)'},{name:'watch_sec_7d',type:'DOUBLE'}]}}}]}, null, 2),
+    fail: JSON.stringify({ eventType:'FAIL', eventTime:new Date().toISOString(), run:{runId:'run-fail-9'}, job:{namespace:'dataflix.prod',name:'sql.fct_watch_sessions'}, inputs:[{namespace:'dataflix.prod',name:'silver.stg_watch_events'}], outputs:[{namespace:'dataflix.prod',name:'silver.fct_watch_sessions'}] }, null, 2),
+    drift: JSON.stringify({ eventType:'COMPLETE', eventTime:new Date().toISOString(), run:{runId:'run-drift-2'}, job:{namespace:'dataflix.prod',name:'kafka.watch_events_v2'}, inputs:[], outputs:[{namespace:'dataflix.prod',name:'raw.watch_events',facets:{schema:{fields:[{name:'event_id',type:'UUID'},{name:'user_id',type:'BIGINT'},{name:'title_id',type:'BIGINT'},{name:'duration_sec',type:'DECIMAL(10,2)'},{name:'device',type:'VARCHAR(32)'},{name:'event_ts',type:'TIMESTAMP'}]}}}] }, null, 2)
+  };
+  olEditor.value = OL_SAMPLES.ok;
+  document.getElementById('btn-ol-sample-ok').addEventListener('click', () => olEditor.value = OL_SAMPLES.ok);
+  document.getElementById('btn-ol-sample-fail').addEventListener('click', () => olEditor.value = OL_SAMPLES.fail);
+  document.getElementById('btn-ol-sample-drift').addEventListener('click', () => olEditor.value = OL_SAMPLES.drift);
+  document.getElementById('ol-file').addEventListener('change', (e) => {
+    const f = e.target.files?.[0]; if (!f) return;
+    const r = new FileReader(); r.onload = () => olEditor.value = String(r.result||''); r.readAsText(f);
+  });
+  document.getElementById('btn-ol-ingest').addEventListener('click', () => {
+    const r = ingestOpenLineage(olEditor.value, 'manual');
+    document.getElementById('ol-summary').textContent = `Ingested ${r.count} · ${r.diffs.length} drift · ${r.warnings.length} warn`;
+    if (r.count) { showToast(`Ingested ${r.count} OpenLineage event(s)`, r.diffs.length?'var(--warn)':'var(--ok)'); fitToScreen(); }
+  });
+  function renderOlLog() {
+    document.getElementById('ol-count').textContent = `${state.openLineageEvents.length} events`;
+    document.getElementById('ol-log').innerHTML = state.openLineageEvents.map(ev => `
+      <div class="rounded-lg p-2" style="background:var(--surface-hover); border:1px solid var(--border);">
+        <div class="flex justify-between gap-2 text-[10.5px] font-mono">
+          <span class="font-bold" style="color:${ev.eventType==='FAIL'?'var(--err)':'var(--ok)'};">${ev.eventType}</span>
+          <span class="truncate" style="color:var(--ink-muted);">${ev.job?.name||''}</span>
+        </div>
+        <div class="text-[10px] font-mono truncate mt-0.5" style="color:var(--ink-dim);">out → ${(ev.outputs||[]).map(o=>shortName(o.name)).join(', ')||'—'}</div>
+      </div>`).join('');
+  }
+
+  // Export
+  const download = (fn, txt, mime) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt],{type:mime})); a.download = fn; a.click(); };
+  document.getElementById('btn-export-sql').addEventListener('click', () => download('dataflix.sql', state.rawSql, 'text/sql'));
+  document.getElementById('btn-export-ol').addEventListener('click', () => {
+    const ndjson = state.nodes.map(n => JSON.stringify({ eventType:n.status==='BREACH'?'FAIL':'COMPLETE', eventTime:new Date().toISOString(), job:{namespace:'dataflix.prod',name:n.id}, inputs:state.edges.filter(e=>e.to===n.id).map(e=>({namespace:'dataflix.prod',name:e.from})), outputs:[{namespace:'dataflix.prod',name:n.id,facets:{schema:{fields:n.columns.map(c=>({name:c.name,type:c.type}))}}}] })).join('\n');
+    download('dataflix_openlineage.jsonl', ndjson, 'application/x-ndjson');
+  });
+
+  // Live SSE / HTTP Connector
+  const stopConn = () => { if (state.sseSource) { state.sseSource.close(); state.sseSource = null; } document.getElementById('conn-badge').textContent='Disconnected'; document.getElementById('btn-conn-go').classList.remove('hidden'); document.getElementById('btn-conn-stop').classList.add('hidden'); };
+  document.getElementById('btn-conn-stop').addEventListener('click', stopConn);
+  document.getElementById('btn-conn-go').addEventListener('click', async () => {
+    const url = document.getElementById('conn-url').value.trim(), mode = document.getElementById('conn-mode').value, log = document.getElementById('conn-log'), badge = document.getElementById('conn-badge');
+    if (!url) { log.textContent = 'Enter a valid HTTP/HTTPS endpoint URL.'; return; }
+    stopConn();
+    if (mode === 'sse') {
+      const es = new EventSource(url); state.sseSource = es;
+      document.getElementById('btn-conn-go').classList.add('hidden'); document.getElementById('btn-conn-stop').classList.remove('hidden');
+      badge.textContent = 'Connecting...';
+      es.onopen = () => { badge.textContent = 'SSE Live'; log.textContent = `Streaming from ${url}`; };
+      es.onmessage = (m) => { const r = ingestOpenLineage(m.data, 'sse'); log.textContent = `Ingested ${r.count} event(s) at ${new Date().toLocaleTimeString()}`; };
+      es.onerror = () => { badge.textContent = 'Error'; log.textContent = `Could not reach ${url}. Verify server status and CORS headers.`; };
+    } else {
+      try {
+        const resp = await fetch(url); if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const r = ingestOpenLineage(await resp.text(), 'http');
+        badge.textContent = `Fetched ${r.count}`; log.textContent = `Ingested ${r.count} RunEvent(s).`;
+      } catch (err) { badge.textContent = 'Error'; log.textContent = `Fetch failed: ${err.message}`; }
+    }
+  });
+
+  // ⌘K Search
+  const sModal = document.getElementById('search-modal'), sInput = document.getElementById('search-input');
+  const openSearch = () => { sModal.classList.remove('hidden'); sModal.classList.add('flex'); sInput.value=''; renderSearch(''); setTimeout(()=>sInput.focus(), 20); };
+  const closeSearch = () => { sModal.classList.add('hidden'); sModal.classList.remove('flex'); };
+  function renderSearch(q) {
+    const query = q.trim().toLowerCase(), hits = [];
+    for (const n of state.nodes) {
+      if (!query || `${n.id} ${n.engine} ${n.owner}`.toLowerCase().includes(query)) hits.push({ kind:'t', table:n.id, label:n.id, sub:`${n.engine} · ${n.columns.length} cols · ${n.owner}` });
+      for (const c of n.columns) if (query && (c.name.includes(query) || (query==='pii'&&c.pii))) hits.push({ kind:'c', table:n.id, col:c.name, label:`${n.id}.${c.name}`, sub:`${c.type}${c.pii?' · '+c.pii:''}` });
+    }
+    const el = document.getElementById('search-results');
+    el.innerHTML = hits.slice(0,22).map((h,i) => `<button class="w-full flex items-center justify-between rounded-lg px-3 py-2 text-left border-0 cursor-pointer bg-transparent" style="color:var(--ink);" data-hi="${i}">
+      <div><div class="font-mono text-xs font-semibold">${h.label}</div><div class="text-[10.5px]" style="color:var(--ink-dim);">${h.sub}</div></div>
+      <span class="font-mono text-[9.5px]" style="color:var(--ink-dim);">${h.kind==='c'?'COLUMN':'TABLE'}</span>
+    </button>`).join('') || `<div class="p-3 text-center text-xs" style="color:var(--ink-dim);">No matches</div>`;
+    el.querySelectorAll('[data-hi]').forEach(b => {
+      b.addEventListener('mouseenter', ()=>b.style.background='var(--surface-hover)');
+      b.addEventListener('mouseleave', ()=>b.style.background='transparent');
+      b.addEventListener('click', () => {
+        const h = hits[+b.dataset.hi]; closeSearch();
+        if (h.kind==='c') { setMode('column'); state.selectedCol = {table:h.table,col:h.col}; } else state.selectedCol = null;
+        state.selectedNodeId = h.table; renderGraph(); openInspector(h.table, 'lineage'); focusNodeInView(h.table);
+      });
+    });
+  }
+  sInput.addEventListener('input', e => renderSearch(e.target.value));
+  sModal.addEventListener('click', e => { if (e.target === sModal) closeSearch(); });
+  document.getElementById('btn-search').addEventListener('click', openSearch);
+
+  // Theme & host sync
+  function setTheme(t) {
+    state.theme = t === 'light' ? 'light' : 'dark';
+    document.getElementById('app').setAttribute('data-theme', state.theme);
+    document.getElementById('icon-sun').classList.toggle('hidden', state.theme === 'light');
+    document.getElementById('icon-moon').classList.toggle('hidden', state.theme === 'dark');
+  }
+  document.getElementById('btn-theme').addEventListener('click', () => setTheme(state.theme === 'dark' ? 'light' : 'dark'));
+  window.addEventListener('themechange', () => setTheme(document.documentElement.classList.contains('light') ? 'light' : 'dark'));
+
+  // Keyboard shortcuts
+  window.addEventListener('keydown', (e) => {
+    if ((e.metaKey||e.ctrlKey) && e.key.toLowerCase()==='k') { e.preventDefault(); sModal.classList.contains('hidden')?openSearch():closeSearch(); }
+    else if ((e.metaKey||e.ctrlKey) && e.key.toLowerCase()==='e') { e.preventDefault(); wbModal.classList.contains('hidden')?openWb('sql'):closeWb(); }
+    else if (e.key === 'f' && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') fitToScreen();
+    else if (e.key === 'Escape') {
+      if (!sModal.classList.contains('hidden')) closeSearch();
+      else if (!wbModal.classList.contains('hidden')) closeWb();
+      else { state.selectedCol=null; state.selectedNodeId=null; closeInspector(); renderGraph(); }
+    }
+  });
+
+  /* =========================================================================
+     11. BOOT
+     ========================================================================= */
+  if (document.documentElement.classList.contains('light')) setTheme('light');
+  const boot = applyParsedSql(DATAFLIX_SQL, false);
+  renderSqlDiag(boot.res);
+  state.openLineageEvents = [
+    { eventType:'COMPLETE', eventTime:new Date().toISOString(), job:{name:'dbt.dim_users'}, inputs:[{name:'raw.users'},{name:'raw.subscriptions'}], outputs:[{name:'silver.dim_users'}], _source:'seed' },
+    { eventType:'COMPLETE', eventTime:new Date().toISOString(), job:{name:'bi.exec_dashboard'}, inputs:[{name:'gold.mart_content_kpi'},{name:'gold.ml_churn_features'}], outputs:[{name:'gold.bi_exec_dashboard'}], _source:'seed' }
+  ];
+  renderOlLog();
+  requestAnimationFrame(fitToScreen);
+})();
+</script>
+</body>
+</html>

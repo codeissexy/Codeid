@@ -1,0 +1,24 @@
+spec:
+  containers:
+    - name: dataflix-marketplace
+      image: /DATAFLIX_SPCS/PUBLIC/DATAFLIX_REPO/dataflix-marketplace:1.0.0
+      env:
+        # Set to "false" inside SPCS to query live Snowflake metadata via mounted OAuth token (/snowflake/session/token)
+        DEMO_MODE: "false"
+        SNOWFLAKE_DATABASE: "DATAFLIX_MKT"
+        SNOWFLAKE_WAREHOUSE: "DATAFLIX_WH"
+        SNOWFLAKE_ROLE: "DATAFLIX_SERVICE_ROLE"
+      resources:
+        requests:
+          memory: 1Gi
+          cpu: 0.5
+        limits:
+          memory: 2Gi
+          cpu: 1.0
+      readinessProbe:
+        port: 8080
+        path: /health
+  endpoints:
+    - name: dataflix-ui
+      port: 8080
+      public: true

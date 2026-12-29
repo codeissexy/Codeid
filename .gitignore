@@ -1,0 +1,23 @@
+# Dependencies
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Build artifacts
+frontend/dist/
+frontend/tsconfig.tsbuildinfo
+backend/static/
+
+# Environment & secrets
+.env
+.env.local
+*.pem
+*.key
+
+# OS & editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
