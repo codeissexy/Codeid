@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dataflix — Logo Intro</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23000'/%3E%3Cpath d='M5 7.5l3-1.5v12l-3-1.5zM10.2 5.5L13.6 4v16l-3.4-1.5zM15.8 7.5L19 6v12l-3.2 1.5z' fill='%23ef4444'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #000000;
+      --ink: #ffffff;
+      --crimson-deep: #7f1410;
+      --crimson-dark: #a81d17;
+      --crimson-mid: #d92d25;
+      --crimson-bright: #ff5a4f;
+      --coral-glow: rgba(240, 77, 67, 0.55);
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: 'Inter', ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .stage {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #000;
+      overflow: hidden;
+    }
+
+    /* Ambient dark cinema vignette */
+    .vignette {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(ellipse 68% 58% at 50% 50%, rgba(255, 64, 52, 0.08) 0%, rgba(0, 0, 0, 0.92) 66%, #000 100%);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* Soft red bloom behind mark */
+    .bloom {
+      position: absolute;
+      width: 580px;
+      height: 360px;
+      border-radius: 50%;
+      background: radial-gradient(ellipse at center,
+        rgba(255, 90, 79, 0.52) 0%,
+        rgba(217, 45, 37, 0.28) 34%,
+        rgba(127, 20, 16, 0.08) 60%,
+        transparent 78%);
+      filter: blur(36px);
+      opacity: 0;
+      transform: scale(0.4);
+      pointer-events: none;
+    }
+
+    /* Netflix-inspired vertical ribbon burst streaks */
+    .ribbons {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      opacity: 0;
+    }
+    .ribbon-beam {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: var(--w, 4px);
+      background: linear-gradient(180deg,
+        transparent 0%,
+        var(--c, #d92d25) 38%,
+        var(--c2, #ff8f87) 50%,
+        var(--c, #d92d25) 62%,
+        transparent 100%);
+      transform: translateX(0) scaleY(0.15);
+      opacity: 0;
+      filter: blur(0.6px);
+      mix-blend-mode: screen;
+    }
+
+    /* Horizontal floor sheen */
+    .floor-line {
+      position: absolute;
+      width: 68%;
+      max-width: 780px;
+      height: 1px;
+      top: 50%;
+      transform: translateY(72px) scaleX(0);
+      background: linear-gradient(90deg, transparent, rgba(255, 110, 96, 0.55), #fff, rgba(255, 110, 96, 0.55), transparent);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* Lockup container */
+    .lockup {
+      position: relative;
+      z-index: 5;
+      display: inline-flex;
+      align-items: center;
+      gap: 22px;
+      transform: scale(0.92);
+    }
+
+    /* 3-bar Dataflix SVG Mark */
+    .mark {
+      width: 96px;
+      height: 88px;
+      overflow: visible;
+      filter: drop-shadow(0 0 26px rgba(240, 77, 67, 0.35));
+    }
+    .bar {
+      transform-box: fill-box;
+      transform-origin: center bottom;
+      opacity: 0;
+      transform: translateY(34px) scaleY(0.12);
+    }
+
+    /* Wordmark with specular sheen */
+    .word-wrap {
+      position: relative;
+      overflow: hidden;
+      padding: 6px 8px 6px 0;
+    }
+    .word {
+      margin: 0;
+      font-size: clamp(54px, 7.6vw, 84px);
+      font-weight: 800;
+      letter-spacing: -0.045em;
+      line-height: 1;
+      color: #fff;
+      opacity: 0;
+      transform: translateX(-28px);
+      white-space: nowrap;
+      position: relative;
+    }
+    .sheen {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(108deg,
+        transparent 28%,
+        rgba(255, 255, 255, 0.08) 42%,
+        rgba(255, 210, 204, 0.72) 50%,
+        rgba(255, 255, 255, 0.08) 58%,
+        transparent 72%);
+      transform: translateX(-120%);
+      pointer-events: none;
+      mix-blend-mode: overlay;
+    }
+
+    .tagline {
+      position: absolute;
+      top: 50%;
+      transform: translateY(84px);
+      font-size: 11.5px;
+      font-weight: 600;
+      letter-spacing: 0.28em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.56);
+      opacity: 0;
+      white-space: nowrap;
+    }
+
+    /* Playing animation sequence (~2.6s total) */
+    .stage.playing .vignette {
+      animation: vigIn 2.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .stage.playing .bloom {
+      animation: bloomSeq 2.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .stage.playing .bar-1 {
+      animation: barRise 0.58s 0.08s cubic-bezier(0.16, 1, 0.3, 1) forwards,
+                 barGlow 1.1s 0.9s ease-out forwards;
+    }
+    .stage.playing .bar-2 {
+      animation: barRise 0.62s 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards,
+                 barGlow 1.1s 0.96s ease-out forwards;
+    }
+    .stage.playing .bar-3 {
+      animation: barRise 0.66s 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards,
+                 barGlow 1.1s 1.02s ease-out forwards;
+    }
+    .stage.playing .lockup {
+      animation: lockupZoom 2.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .stage.playing .word {
+      animation: wordReveal 0.72s 0.66s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .stage.playing .sheen {
+      animation: sheenSweep 0.95s 1.06s cubic-bezier(0.25, 0.8, 0.35, 1) forwards;
+    }
+    .stage.playing .floor-line {
+      animation: floorFlash 1.5s 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .stage.playing .tagline {
+      animation: tagReveal 0.8s 1.25s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .stage.playing .ribbons {
+      animation: ribbonsFade 1.5s 0.58s ease-out forwards;
+    }
+    .stage.playing .ribbon-beam {
+      animation: beamBurst 1.35s 0.60s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes vigIn {
+      0% { opacity: 0; }
+      35% { opacity: 1; }
+      100% { opacity: 0.75; }
+    }
+    @keyframes bloomSeq {
+      0% { opacity: 0; transform: scale(0.3); }
+      28% { opacity: 0.92; transform: scale(1.08); }
+      60% { opacity: 0.65; transform: scale(1.25); }
+      100% { opacity: 0.28; transform: scale(1.1); }
+    }
+    @keyframes barRise {
+      0% { opacity: 0; transform: translateY(42px) scaleY(0.1); }
+      55% { opacity: 1; }
+      100% { opacity: 1; transform: translateY(0) scaleY(1); }
+    }
+    @keyframes barGlow {
+      0% { filter: brightness(1.38); }
+      100% { filter: brightness(1); }
+    }
+    @keyframes lockupZoom {
+      0% { transform: scale(0.88); }
+      45% { transform: scale(1.03); }
+      100% { transform: scale(1); }
+    }
+    @keyframes wordReveal {
+      0% { opacity: 0; transform: translateX(-30px); clip-path: inset(0 100% 0 0); }
+      100% { opacity: 1; transform: translateX(0); clip-path: inset(0 0 0 0); }
+    }
+    @keyframes sheenSweep {
+      0% { transform: translateX(-125%); }
+      100% { transform: translateX(135%); }
+    }
+    @keyframes floorFlash {
+      0% { opacity: 0; transform: translateY(72px) scaleX(0); }
+      32% { opacity: 0.85; transform: translateY(72px) scaleX(1); }
+      100% { opacity: 0; transform: translateY(72px) scaleX(1.15); }
+    }
+    @keyframes tagReveal {
+      0% { opacity: 0; transform: translateY(90px); }
+      100% { opacity: 1; transform: translateY(82px); }
+    }
+    @keyframes ribbonsFade {
+      0% { opacity: 0; }
+      20% { opacity: 0.9; }
+      100% { opacity: 0; }
+    }
+    @keyframes beamBurst {
+      0% { opacity: 0; transform: translateX(0) scaleY(0.08); }
+      24% { opacity: 0.92; transform: translateX(calc(var(--tx) * 0.25)) scaleY(1); }
+      100% { opacity: 0; transform: translateX(var(--tx)) scaleY(1.35); }
+    }
+
+    /* Controls bar */
+    .controls {
+      position: fixed;
+      left: 50%;
+      bottom: 28px;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px;
+      border-radius: 999px;
+      background: rgba(14, 14, 18, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(12px);
+    }
+    .ctrl-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      height: 36px;
+      padding: 0 15px;
+      border-radius: 999px;
+      border: 0;
+      background: transparent;
+      color: #e4e4e7;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+    .ctrl-btn:hover { background: rgba(255, 255, 255, 0.10); color: #fff; }
+    .ctrl-btn.primary { background: #f04d43; color: #090606; font-weight: 700; }
+    .ctrl-btn.primary:hover { background: #ff6259; }
+
+    .badge-top {
+      position: fixed;
+      top: 22px;
+      left: 26px;
+      z-index: 20;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.44);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .vignette, .bloom, .bar, .lockup, .word, .sheen, .floor-line, .tagline, .ribbons, .ribbon-beam {
+        animation: none !important;
+        opacity: 1 !important;
+        transform: none !important;
+        clip-path: none !important;
+      }
+      .ribbons, .floor-line, .sheen { opacity: 0 !important; }
+      .tagline { transform: translateY(82px) !important; opacity: 0.65 !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="badge-top">Dataflix · Animated Logo Intro (Pure CSS/SVG + Web Audio)</div>
+
+  <main id="stage" class="stage playing">
+    <div class="vignette"></div>
+    <div class="bloom"></div>
+    <div class="ribbons" id="ribbons"></div>
+    <div class="floor-line"></div>
+
+    <div class="lockup">
+      <svg class="mark" viewBox="0 0 24 22" fill="none" aria-label="Dataflix mark">
+        <defs>
+          <linearGradient id="g1" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#c92d25" />
+            <stop offset="100%" stop-color="#7a1410" />
+          </linearGradient>
+          <linearGradient id="g2" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#f04438" />
+            <stop offset="100%" stop-color="#9c1b15" />
+          </linearGradient>
+          <linearGradient id="g3" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#ff7a70" />
+            <stop offset="100%" stop-color="#d92d25" />
+          </linearGradient>
+        </defs>
+        <path class="bar bar-1" d="M2 5.5 6.4 4v14L2 16.5V5.5Z" fill="url(#g1)" />
+        <path class="bar bar-2" d="M8.8 3.2 13.6 1.5v19l-4.8-1.6V3.2Z" fill="url(#g2)" />
+        <path class="bar bar-3" d="M16 5.2 21 3.5v15L16 20V5.2Z" fill="url(#g3)" />
+      </svg>
+
+      <div class="word-wrap">
+        <h1 class="word">Dataflix</h1>
+        <div class="sheen"></div>
+      </div>
+    </div>
+
+    <div class="tagline">Snowflake Internal Marketplace</div>
+  </main>
+
+  <div class="controls">
+    <button class="ctrl-btn primary" id="btn-sound">▶ Play with Sound</button>
+    <button class="ctrl-btn" id="btn-silent">↺ Replay Silent</button>
+  </div>
+
+  <script>
+    (() => {
+      // Build symmetric Netflix-style vertical ribbon burst beams
+      const ribbonsEl = document.getElementById('ribbons');
+      const beams = [
+        { tx: -460, w: 3, c: '#7f1410', c2: '#d92d25' },
+        { tx: -360, w: 5, c: '#a81d17', c2: '#ff5a4f' },
+        { tx: -270, w: 2, c: '#d92d25', c2: '#ffa39b' },
+        { tx: -185, w: 4, c: '#ff5a4f', c2: '#ffe1de' },
+        { tx: -95,  w: 2, c: '#9a3412', c2: '#fb923c' },
+        { tx: 95,   w: 2, c: '#9a3412', c2: '#fb923c' },
+        { tx: 185,  w: 4, c: '#ff5a4f', c2: '#ffe1de' },
+        { tx: 270,  w: 2, c: '#d92d25', c2: '#ffa39b' },
+        { tx: 360,  w: 5, c: '#a81d17', c2: '#ff5a4f' },
+        { tx: 460,  w: 3, c: '#7f1410', c2: '#d92d25' },
+        { tx: -540, w: 2, c: '#3b82f6', c2: '#93c5fd' },
+        { tx: 540,  w: 2, c: '#3b82f6', c2: '#93c5fd' }
+      ];
+      ribbonsEl.innerHTML = beams.map(b =>
+        `<span class="ribbon-beam" style="--tx:${b.tx}px;--w:${b.w}px;--c:${b.c};--c2:${b.c2};"></span>`
+      ).join('');
+
+      // Synthesized cinema "da-DUM" style hit using Web Audio API (no external audio files)
+      function playCinemaChime() {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+
+        const master = ctx.createGain();
+        master.gain.setValueAtTime(0.0001, now);
+        master.gain.exponentialRampToValueAtTime(0.55, now + 0.05);
+        master.gain.exponentialRampToValueAtTime(0.0001, now + 2.45);
+        master.connect(ctx.destination);
+
+        // Low-pass cinematic warmth
+        const lpf = ctx.createBiquadFilter();
+        lpf.type = 'lowpass';
+        lpf.frequency.setValueAtTime(900, now);
+        lpf.frequency.exponentialRampToValueAtTime(2200, now + 0.36);
+        lpf.frequency.exponentialRampToValueAtTime(360, now + 2.3);
+        lpf.connect(master);
+
+        // Beat 1: tight low pulse
+        const sub1 = ctx.createOscillator();
+        const g1 = ctx.createGain();
+        sub1.type = 'sine';
+        sub1.frequency.setValueAtTime(73.42, now); // D2
+        sub1.frequency.exponentialRampToValueAtTime(55.0, now + 0.24);
+        g1.gain.setValueAtTime(0.0001, now);
+        g1.gain.exponentialRampToValueAtTime(0.65, now + 0.025);
+        g1.gain.exponentialRampToValueAtTime(0.0001, now + 0.34);
+        sub1.connect(g1).connect(lpf);
+        sub1.start(now); sub1.stop(now + 0.36);
+
+        // Beat 2: resonant crimson chord boom + shimmer
+        const t2 = now + 0.30;
+        [55.0, 110.0, 164.81, 220.0, 329.63].forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = i < 2 ? 'triangle' : 'sawtooth';
+          osc.frequency.setValueAtTime(freq, t2);
+          osc.detune.setValueAtTime((i - 2) * 5, t2);
+          const peak = i === 0 ? 0.58 : i === 1 ? 0.34 : 0.11;
+          gain.gain.setValueAtTime(0.0001, t2);
+          gain.gain.exponentialRampToValueAtTime(peak, t2 + 0.055);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t2 + 2.05);
+          osc.connect(gain).connect(lpf);
+          osc.start(t2); osc.stop(t2 + 2.1);
+        });
+      }
+
+      const stage = document.getElementById('stage');
+      function replay(withSound) {
+        stage.classList.remove('playing');
+        void stage.offsetWidth; // force reflow to restart CSS keyframes
+        stage.classList.add('playing');
+        if (withSound) playCinemaChime();
+      }
+
+      document.getElementById('btn-sound').onclick = () => replay(true);
+      document.getElementById('btn-silent').onclick = () => replay(false);
+    })();
+  </script>
+</body>
+</html>

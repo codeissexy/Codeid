@@ -738,9 +738,90 @@
       .catalog { padding: 8px 18px 56px; }
       .kbd { display: none; }
     }
+    /* Once-per-session Dataflix Logo Intro Splash */
+    .intro-splash {
+      position: fixed;
+      inset: 0;
+      z-index: 120;
+      background: #000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 1;
+      transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.45s ease;
+    }
+    .intro-splash.done {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .intro-bloom {
+      position: absolute;
+      width: 520px;
+      height: 300px;
+      border-radius: 50%;
+      background: radial-gradient(ellipse at center, rgba(255,90,79,0.48) 0%, rgba(217,45,37,0.24) 38%, transparent 74%);
+      filter: blur(36px);
+      opacity: 0;
+    }
+    .intro-lockup { position: relative; z-index: 2; display: inline-flex; align-items: center; gap: 18px; }
+    .intro-bar { transform-box: fill-box; transform-origin: center bottom; opacity: 0; transform: translateY(30px) scaleY(0.14); }
+    .intro-word { margin: 0; font-size: clamp(44px, 6.2vw, 72px); font-weight: 800; letter-spacing: -0.045em; color: #fff; opacity: 0; transform: translateX(-22px); }
+    .intro-splash.play .intro-bloom { animation: introBloom 2.1s cubic-bezier(0.22,1,0.36,1) forwards; }
+    .intro-splash.play .ib1 { animation: introBar 0.52s 0.06s cubic-bezier(0.16,1,0.3,1) forwards; }
+    .intro-splash.play .ib2 { animation: introBar 0.56s 0.16s cubic-bezier(0.16,1,0.3,1) forwards; }
+    .intro-splash.play .ib3 { animation: introBar 0.60s 0.26s cubic-bezier(0.16,1,0.3,1) forwards; }
+    .intro-splash.play .intro-word { animation: introWord 0.68s 0.56s cubic-bezier(0.16,1,0.3,1) forwards; }
+    .intro-skip {
+      position: fixed;
+      right: 26px;
+      bottom: 24px;
+      z-index: 125;
+      height: 32px;
+      padding: 0 13px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(16,16,20,0.72);
+      color: #d4d4d8;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+    }
+    .intro-skip:hover { color: #fff; border-color: rgba(255,255,255,0.44); }
+    .mini-footer {
+      padding: 18px 42px 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      color: var(--ink-dim);
+      border-top: 1px solid rgba(255,255,255,0.06);
+      background: #000;
+    }
+    .replay-link { background: transparent; border: 0; color: #a1a1aa; font-size: 11.5px; cursor: pointer; text-decoration: underline; padding: 0; }
+    .replay-link:hover { color: #fff; }
+    @keyframes introBloom { 0% { opacity: 0; transform: scale(0.35); } 35% { opacity: 0.9; transform: scale(1.08); } 100% { opacity: 0.25; transform: scale(1.2); } }
+    @keyframes introBar { 0% { opacity: 0; transform: translateY(34px) scaleY(0.1); } 100% { opacity: 1; transform: translateY(0) scaleY(1); } }
+    @keyframes introWord { 0% { opacity: 0; transform: translateX(-24px); clip-path: inset(0 100% 0 0); } 100% { opacity: 1; transform: translateX(0); clip-path: inset(0 0 0 0); } }
+    @media (prefers-reduced-motion: reduce) {
+      .intro-splash { display: none !important; }
+    }
   </style>
 </head>
 <body>
+  <div id="intro-splash" class="intro-splash done" aria-hidden="true">
+    <div class="intro-bloom"></div>
+    <div class="intro-lockup">
+      <svg width="82" height="75" viewBox="0 0 24 22" fill="none" aria-hidden="true">
+        <path class="intro-bar ib1" d="M2 5.5 6.4 4v14L2 16.5V5.5Z" fill="#a81d17"/>
+        <path class="intro-bar ib2" d="M8.8 3.2 13.6 1.5v19l-4.8-1.6V3.2Z" fill="#d92d25"/>
+        <path class="intro-bar ib3" d="M16 5.2 21 3.5v15L16 20V5.2Z" fill="#ff5a4f"/>
+      </svg>
+      <div class="intro-word">Dataflix</div>
+    </div>
+    <button class="intro-skip" id="intro-skip">Skip →</button>
+  </div>
   <header class="topnav" id="topnav">
     <div class="nav-left">
       <button class="brand" id="brand-btn" title="Dataflix Home">
@@ -797,6 +878,11 @@
       <div id="shelf-container"></div>
     </section>
   </main>
+
+  <footer class="mini-footer">
+    <span>Dataflix · Snowflake Internal Marketplace</span>
+    <button class="replay-link" id="replay-intro">↺ Replay logo intro</button>
+  </footer>
 
   <div id="detail-backdrop" class="backdrop hidden"></div>
   <div id="search-backdrop" class="backdrop center hidden"></div>
@@ -1507,6 +1593,32 @@
 
     renderHero();
     renderShelves();
+
+    // Once-per-session Dataflix logo intro splash
+    const splashEl = document.getElementById('intro-splash');
+    let splashTimer = null;
+    function dismissIntro() {
+      clearTimeout(splashTimer);
+      splashEl.classList.add('done');
+      splashEl.classList.remove('play');
+      splashEl.setAttribute('aria-hidden', 'true');
+    }
+    function playIntro() {
+      clearTimeout(splashTimer);
+      splashEl.classList.remove('done', 'play');
+      splashEl.setAttribute('aria-hidden', 'false');
+      void splashEl.offsetWidth;
+      splashEl.classList.add('play');
+      splashTimer = setTimeout(dismissIntro, 2150);
+    }
+    document.getElementById('intro-skip').onclick = dismissIntro;
+    document.getElementById('replay-intro').onclick = playIntro;
+    try {
+      if (!sessionStorage.getItem('dataflix_intro_seen') && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        sessionStorage.setItem('dataflix_intro_seen', '1');
+        playIntro();
+      }
+    } catch (_) {}
   })();
   </script>
 </body>
